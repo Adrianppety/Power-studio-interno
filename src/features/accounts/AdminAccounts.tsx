@@ -68,6 +68,7 @@ export function AdminAccounts() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
       closeModal();
     },
     onError: (error: Error) => {
@@ -89,6 +90,7 @@ export function AdminAccounts() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
       closeModal();
     },
     onError: (error: Error) => {
@@ -104,6 +106,7 @@ export function AdminAccounts() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
       setDeletingAccount(null);
     },
     onError: (error: Error) => {
