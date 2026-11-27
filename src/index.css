@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-surface-200;
+  }
+  body {
+    @apply bg-surface-50 text-surface-900 antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  #root {
+    @apply min-h-screen;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700;
+  }
+  .btn-secondary {
+    @apply btn bg-surface-100 text-surface-700 hover:bg-surface-200;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-surface-600 hover:bg-surface-100;
+  }
+  .input {
+    @apply w-full px-3 py-2 rounded-lg border border-surface-300 bg-white text-surface-900 placeholder-surface-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-shadow;
+  }
+  .label {
+    @apply block text-sm font-medium text-surface-700 mb-1;
+  }
+  .card {
+    @apply bg-white rounded-xl border border-surface-200 shadow-sm;
+  }
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.surface.300') transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: theme('colors.surface.300');
+    border-radius: 3px;
+  }
+}
+
+[data-modality='pilates'] button.bg-primary-600 {
+  background-color: #0d9488;
+}
+[data-modality='pilates'] button.bg-primary-600:hover {
+  background-color: #0f766e;
+}
+[data-modality='pilates'] button.bg-surface-100 {
+  background-color: #f0fdfa;
+  color: #115e59;
+}
+[data-modality='pilates'] button.bg-surface-100:hover {
+  background-color: #ccfbf1;
+}
+[data-modality='pilates'] button.bg-transparent {
+  color: #0f766e;
+}
+[data-modality='pilates'] button.bg-transparent:hover {
+  background-color: #f0fdfa;
+}
+[data-modality='pilates'] button:focus {
+  --tw-ring-color: #14b8a6;
+}
+
+[data-modality='karate'] button.bg-primary-600 {
+  background-color: #ea580c;
+}
+[data-modality='karate'] button.bg-primary-600:hover {
+  background-color: #c2410c;
+}
+[data-modality='karate'] button.bg-surface-100 {
+  background-color: #fff7ed;
+  color: #9a3412;
+}
+[data-modality='karate'] button.bg-surface-100:hover {
+  background-color: #ffedd5;
+}
+[data-modality='karate'] button.bg-transparent {
+  color: #c2410c;
+}
+[data-modality='karate'] button.bg-transparent:hover {
+  background-color: #fff7ed;
+}
+[data-modality='karate'] button:focus {
+  --tw-ring-color: #f97316;
+}

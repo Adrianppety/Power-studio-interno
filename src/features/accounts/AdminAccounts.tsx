@@ -1,0 +1,335 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../../supabase/client';
+import { Card, Button, Input, Modal, Badge, Table, SkeletonCard, ConfirmDialog } from '../../shared/components';
+import { Plus, Edit, Trash2, Shield, User } from 'lucide-react';
+import { useAuth } from '../../shared/hooks/useAuth';
+import { TEST_PASSWORD } from '../../shared/constants';
+import type { EmployeeModality } from '../../supabase/types';
+
+interface AccountFormData {
+  name: string;
+  commission_pct: number;
+  modality: EmployeeModality | '';
+}
+
+interface SubmittedAccountFormData extends Omit<AccountFormData, 'modality'> {
+  modality: EmployeeModality;
+}
+
+interface AccountRow {
+  id: string;
+  name: string;
+  role: 'admin' | 'employee';
+  modality: EmployeeModality | null;
+  commission_pct: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export function AdminAccounts() {
+  const { account: currentAccount } = useAuth();
+  const queryClient = useQueryClient();
+  const [showModal, setShowModal] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
+  const [formData, setFormData] = useState<AccountFormData>({ name: '', commission_pct: 0, modality: '' });
+  const [formError, setFormError] = useState('');
+
+  // Buscar contas
+  const { data: accounts, isLoading } = useQuery<AccountRow[]>({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('*')
+        .order('role', { ascending: false })
+        .order('name');
+      if (error) throw error;
+      return data as AccountRow[];
+    },
+  });
+
+  // Mutation: criar conta
+  const createMutation = useMutation({
+    mutationFn: async (data: SubmittedAccountFormData) => {
+      const { data: result, error } = await supabase
+        .from('accounts')
+        .insert({
+          name: data.name.trim(),
+          role: 'employee',
+          modality: data.modality,
+          commission_pct: data.commission_pct,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      closeModal();
+    },
+    onError: (error: Error) => {
+      setFormError(error.message);
+    },
+  });
+
+  // Mutation: atualizar conta
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<SubmittedAccountFormData> }) => {
+      const { data: result, error } = await supabase
+        .from('accounts')
+        .update({ ...data, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      closeModal();
+    },
+    onError: (error: Error) => {
+      setFormError(error.message);
+    },
+  });
+
+  // Mutation: deletar conta
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('accounts').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      setDeletingAccount(null);
+    },
+    onError: (error: Error) => {
+      alert(`Erro ao excluir: ${error.message}`);
+      setDeletingAccount(null);
+    },
+  });
+
+  const openCreateModal = () => {
+    setEditingAccount(null);
+    setFormData({ name: '', commission_pct: 0, modality: '' });
+    setFormError('');
+    setShowModal(true);
+  };
+
+  const openEditModal = (acc: AccountRow) => {
+    setEditingAccount(acc);
+    setFormData({ name: acc.name, commission_pct: acc.commission_pct, modality: acc.modality ?? '' });
+    setFormError('');
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingAccount(null);
+    setFormData({ name: '', commission_pct: 0, modality: '' });
+    setFormError('');
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (!formData.name.trim()) {
+      setFormError('Nome é obrigatório');
+      return;
+    }
+    if (!formData.modality) {
+      setFormError('Selecione se o professor trabalha com Pilates, Karatê ou Kickbox.');
+      return;
+    }
+
+    const submittedData: SubmittedAccountFormData = {
+      ...formData,
+      modality: formData.modality,
+    };
+
+    if (editingAccount) {
+      updateMutation.mutate({ id: editingAccount.id, data: submittedData });
+    } else {
+      createMutation.mutate(submittedData);
+    }
+  };
+
+  const confirmDelete = (id: string) => {
+    if (id === currentAccount?.id) {
+      alert('Não é possível excluir sua própria conta');
+      return;
+    }
+    setDeletingAccount(id);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-surface-900">Contas de Professores</h1>
+          <p className="text-surface-500 mt-1">Gerenciar acessos e comissões</p>
+        </div>
+        <Button onClick={openCreateModal}>
+          <Plus className="h-5 w-5" />
+          Nova Conta
+        </Button>
+      </div>
+
+      {/* Aviso de versão de teste */}
+      <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+        <Shield className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+        <div className="text-sm text-amber-800">
+          <p className="font-medium">⚠️ Versão de Teste</p>
+          <p className="mt-1">Todas as contas usam a mesma senha: <code className="bg-amber-100 px-1 rounded">{TEST_PASSWORD}</code></p>
+          <p className="mt-1">Na produção, cada usuário terá login próprio com Supabase Auth + RLS.</p>
+        </div>
+      </div>
+
+      {/* Tabela de contas */}
+      <Card>
+        {isLoading ? (
+          Array.from({ length: 5 }).map((_, i) => <SkeletonCard key={i} />)
+        ) : (
+          <Table
+            columns={[
+              { key: 'name', header: 'Nome', render: (row) => (
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-surface-400" />
+                  <span className="font-medium">{row.name}</span>
+                  {row.role === 'admin' && <Badge variant="info">Admin</Badge>}
+                </div>
+              )},
+              { key: 'role', header: 'Perfil', render: (row) => (
+                <Badge variant={row.role === 'admin' ? 'info' : 'default'}>
+                  {row.role === 'admin' ? 'Administrador' : 'Professor'}
+                </Badge>
+              )},
+              { key: 'modality', header: 'Modalidade', render: (row) => (
+                row.role !== 'employee' ? '—' : (
+                  <Badge variant={row.modality === 'pilates' ? 'success' : 'warning'}>
+                    {row.modality === 'karate' ? 'Karatê' : row.modality === 'kick' ? 'Kickbox' : row.modality === 'pilates' ? 'Pilates' : 'Não definida'}
+                  </Badge>
+                )
+              )},
+              { key: 'commission_pct', header: 'Comissão', render: (row) => (
+                <span className="font-mono tabular-nums">{row.commission_pct}%</span>
+              )},
+              { key: 'created_at', header: 'Criado em', render: (row) => (
+                new Date(row.created_at).toLocaleDateString('pt-BR')
+              )},
+              {
+                key: 'actions',
+                header: 'Ações',
+                render: (row) => (
+                  <div className="flex items-center gap-1">
+                    {row.role !== 'admin' && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(row)}
+                          aria-label={`Editar ${row.name}`}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => confirmDelete(row.id)}
+                          aria-label={`Excluir ${row.name}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-red-600" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+            data={accounts ?? []}
+            keyExtractor={(row) => row.id}
+            emptyMessage="Nenhuma conta cadastrada"
+          />
+        )}
+      </Card>
+
+      {/* Modal Criar/Editar */}
+      <Modal
+        isOpen={showModal}
+        onClose={closeModal}
+        title={editingAccount ? 'Editar Conta' : 'Nova Conta de Professor'}
+        size="sm"
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              {formError}
+            </div>
+          )}
+          <Input
+            label="Nome do professor"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="Ex: Maria Silva"
+            autoFocus
+          />
+          <div>
+            <label htmlFor="account-modality" className="mb-1 block text-sm font-medium text-surface-700">
+              Modalidade do professor
+            </label>
+            <select
+              id="account-modality"
+              value={formData.modality}
+              onChange={(e) => setFormData({ ...formData, modality: e.target.value as EmployeeModality | '' })}
+              className="w-full rounded-lg border border-surface-300 bg-white px-3 py-2 text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              required
+            >
+              <option value="" disabled>Selecione a modalidade</option>
+              <option value="pilates">Pilates</option>
+              <option value="karate">Karatê</option>
+              <option value="kick">Kickbox</option>
+            </select>
+          </div>
+          <Input
+            label="Comissão (%)"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            value={formData.commission_pct}
+            onChange={(e) => setFormData({ ...formData, commission_pct: parseFloat(e.target.value) || 0 })}
+            placeholder="Ex: 30"
+          />
+          <p className="text-xs text-surface-500">
+            Senha padrão para todas as contas: <code className="bg-surface-100 px-1 rounded">{TEST_PASSWORD}</code>
+          </p>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button variant="secondary" type="button" onClick={closeModal} disabled={createMutation.isPending || updateMutation.isPending}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={createMutation.isPending || updateMutation.isPending}>
+              {editingAccount ? 'Salvar' : 'Criar'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Confirmar Exclusão */}
+      <ConfirmDialog
+        isOpen={!!deletingAccount}
+        onClose={() => setDeletingAccount(null)}
+        onConfirm={() => deletingAccount && deleteMutation.mutate(deletingAccount)}
+        title="Excluir Conta"
+        message="Tem certeza que deseja excluir esta conta? Esta ação não pode ser desfeita."
+        confirmText="Excluir"
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
+    </div>
+  );
+}

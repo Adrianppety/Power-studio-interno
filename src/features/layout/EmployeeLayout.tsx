@@ -1,0 +1,177 @@
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../shared/hooks/useAuth';
+import { Badge, Button } from '../../shared/components';
+import {
+  Calendar,
+  ClipboardList,
+  Users,
+  LogOut,
+  Menu,
+  X,
+  Shield,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { cn } from '../../shared/utils/formatters';
+
+export function EmployeeLayout() {
+  const { account, isLoading, signOut: authSignOut } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const modality = account?.modality ?? 'pilates';
+  const controlItem = modality === 'karate'
+    ? { path: '/employee/karate', label: 'Chamada Karatê', icon: ClipboardList }
+    : modality === 'kick'
+      ? { path: '/employee/kick', label: 'Controle Kickbox', icon: ClipboardList }
+      : { path: '/employee/pilates', label: 'Controle Pilates', icon: ClipboardList };
+  const navItems = [
+    ...(modality === 'karate' ? [] : [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar }]),
+    { path: '/employee/students', label: 'Alunos', icon: Users },
+    controlItem,
+  ];
+  const modalityLabel = modality === 'karate' ? 'Karatê' : modality === 'kick' ? 'Kickbox' : 'Pilates';
+  const modalityPage = controlItem.path;
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!account) {
+      navigate('/', { replace: true });
+    } else if (account.role === 'admin') {
+      navigate('/admin/dashboard', { replace: true });
+    } else if (modality === 'karate' && location.pathname === '/employee/schedule') {
+      navigate(modalityPage, { replace: true });
+    } else if (
+      location.pathname !== '/employee/schedule'
+      && location.pathname !== '/employee/students'
+      && location.pathname !== modalityPage
+    ) {
+      navigate(modalityPage, { replace: true });
+    }
+  }, [account, isLoading, location.pathname, modality, modalityPage, navigate]);
+
+  const handleSignOut = () => {
+    authSignOut();
+    navigate('/', { replace: true });
+  };
+
+  return (
+    <div className="min-h-screen bg-surface-50 flex">
+      {/* Sidebar Mobile Overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          'fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-surface-200',
+          'transform transition-transform duration-200 ease-in-out',
+          'flex flex-col',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        )}
+      >
+        {/* Header da Sidebar */}
+        <div className="p-4 border-b border-surface-200 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
+              <Shield className="h-6 w-6 text-green-600" />
+            </div>
+            <div>
+              <h1 className="font-bold text-surface-900">Studio Manager</h1>
+              <p className="text-xs text-surface-500">Professor</p>
+            </div>
+          </div>
+          <button
+            className="lg:hidden p-2 rounded-lg hover:bg-surface-100"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Fechar menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Navegação */}
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto" aria-label="Navegação principal">
+          {navItems.map((item) => {
+            const isActive = location.pathname.startsWith(item.path);
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-green-50 text-green-700'
+                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
+                )}
+              >
+                <item.icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* Footer da Sidebar */}
+        <div className="p-4 border-t border-surface-200">
+          <div className="flex items-center gap-3 px-3 py-2 mb-3">
+            <div className="w-8 h-8 rounded-full bg-surface-100 flex items-center justify-center">
+              <Shield className="h-4 w-4 text-surface-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-surface-900 truncate">{account?.name}</p>
+              <p className="text-xs text-surface-500">Professor</p>
+              {modalityLabel && <p className="text-xs font-medium text-green-700">{modalityLabel}</p>}
+              <p className="text-xs text-primary-600">Comissão: {account?.commission_pct}%</p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={handleSignOut}
+          >
+            <LogOut className="h-5 w-5" />
+            Sair
+          </Button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-0">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 bg-white border-b border-surface-200">
+          <div className="flex items-center justify-between h-16 px-4 lg:px-6">
+            <button
+              className="lg:hidden p-2 rounded-lg hover:bg-surface-100"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Abrir menu"
+            >
+              <Menu className="h-6 w-6" />
+            </button>
+
+            <div className="flex-1 lg:flex-none">
+              <h2 className="text-lg font-semibold text-surface-900">
+                {navItems.find((i) => location.pathname.startsWith(i.path))?.label || 'Agenda'}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <Badge variant="warning" className="hidden sm:inline-flex">
+                Versão de Teste
+              </Badge>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 p-4 lg:p-6 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
