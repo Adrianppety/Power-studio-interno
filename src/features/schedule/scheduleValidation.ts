@@ -2,6 +2,7 @@ import { supabase } from '../../supabase/client';
 import { MAX_ALUNOS_POR_HORA } from '../../shared/constants';
 import type { Class, ClassRecord, Modality } from '../../supabase/types';
 import type { ScheduleOccurrence } from './planSchedule';
+import { isWeekendDate } from './scheduleDays';
 
 export interface ExistingStudentClass {
   id: string;
@@ -231,6 +232,9 @@ export async function validateScheduleOccurrences(
 ): Promise<void> {
   const accepted: ScheduleOccurrence[] = [];
   for (const occurrence of occurrences) {
+    if (isWeekendDate(occurrence.date)) {
+      throw new Error('A agenda não permite agendamentos aos sábados e domingos.');
+    }
     const conflict = await findStudentTimeConflict(
       studentId,
       occurrence.date,

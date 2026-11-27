@@ -11,6 +11,7 @@ import { MAX_ALUNOS_POR_HORA, MODALIDADES } from '../../shared/constants';
 import { findStudentTimeConflict, getClassDisplayStatus, getHourCapacity, hasClassEnded, savePlanSchedule, saveStudentPlan, validateScheduleOccurrences, type ExistingStudentClass, type HourCapacity } from './scheduleValidation';
 import { BookingPlanFields, type BookingType } from './BookingPlanFields';
 import { createDefaultPlanSlots, generatePlanOccurrences, type PlanScheduleSlot } from './planSchedule';
+import { normalizeScheduleDate, shiftScheduleDate } from './scheduleDays';
 import { ScheduleClassActionsModal } from './ScheduleClassActionsModal';
 
 interface ClassFormData {
@@ -46,12 +47,6 @@ function getLocalDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function shiftDate(date: string, days: number): string {
-  const shifted = new Date(`${date}T12:00:00`);
-  shifted.setDate(shifted.getDate() + days);
-  return getLocalDateString(shifted);
-}
-
 function getTimeSlotIndex(time: string): number {
   const [hours, minutes] = time.slice(0, 5).split(':').map(Number);
   return Math.floor((hours * 60 + minutes - DAY_START_MINUTES) / SLOT_MINUTES);
@@ -71,14 +66,14 @@ function EmployeeScheduleContent() {
   const queryClient = useQueryClient();
   const modality: Modality = account?.modality ?? 'pilates';
   const modalityLabel = MODALIDADES.find((item) => item.id === modality)?.label ?? modality;
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => normalizeScheduleDate(getLocalDateString(new Date())));
   const [showModal, setShowModal] = useState(false);
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [formData, setFormData] = useState<ClassFormData>(() => ({
     student_id: '',
-    date: getLocalDateString(new Date()),
+    date: normalizeScheduleDate(getLocalDateString(new Date())),
     start_time: '09:00',
     end_time: '10:00',
     booking_type: modality === 'pilates' ? 'single' : 'plan',
@@ -467,7 +462,7 @@ function EmployeeScheduleContent() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => setSelectedDate((date) => shiftDate(date, -1))}
+          onClick={() => setSelectedDate((date) => shiftScheduleDate(date, -1))}
           aria-label="Dia anterior"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -475,19 +470,21 @@ function EmployeeScheduleContent() {
         <input
           type="date"
           value={selectedDate}
-          onChange={(event) => setSelectedDate(event.target.value)}
+          onChange={(event) => {
+            if (event.target.value) setSelectedDate(normalizeScheduleDate(event.target.value));
+          }}
           className="rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
           aria-label="Selecionar data"
         />
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => setSelectedDate((date) => shiftDate(date, 1))}
+          onClick={() => setSelectedDate((date) => shiftScheduleDate(date, 1))}
           aria-label="Próximo dia"
         >
           <ChevronRight className="h-4 w-4" />
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => setSelectedDate(getLocalDateString(new Date()))}>
+        <Button variant="secondary" size="sm" onClick={() => setSelectedDate(normalizeScheduleDate(getLocalDateString(new Date())))}>
           Hoje
         </Button>
         <p className="ml-1 flex items-center gap-2 text-sm capitalize text-surface-600">
@@ -661,7 +658,9 @@ function EmployeeScheduleContent() {
             <input
               type="date"
               value={formData.date}
-              onChange={(event) => setFormData({ ...formData, date: event.target.value })}
+              onChange={(event) => {
+                if (event.target.value) setFormData({ ...formData, date: normalizeScheduleDate(event.target.value) });
+              }}
               className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
               required
             />

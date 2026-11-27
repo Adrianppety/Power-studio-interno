@@ -160,7 +160,7 @@ export function BookingPlanFields({
                         )))}
                         className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
                       >
-                        {DIAS_SEMANA.map((day) => (
+                        {DIAS_SEMANA.filter((day) => day.id >= 1 && day.id <= 5).map((day) => (
                           <option key={day.id} value={day.id}>{day.label}</option>
                         ))}
                       </select>

@@ -6,6 +6,7 @@ import { Button, Modal } from '../../shared/components';
 import { formatDateBR } from '../../shared/utils/formatters';
 import { useCurrentTime } from '../../shared/hooks/useCurrentTime';
 import { hasClassEnded, validateScheduleOccurrences } from './scheduleValidation';
+import { normalizeScheduleDate } from './scheduleDays';
 
 type ScheduleClassRecord = Pick<ClassRecord, 'id' | 'status' | 'attendance'>;
 
@@ -25,7 +26,7 @@ export function ScheduleClassActionsModal({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const today = `${currentTime.getFullYear()}-${String(currentTime.getMonth() + 1).padStart(2, '0')}-${String(currentTime.getDate()).padStart(2, '0')}`;
   const [newDate, setNewDate] = useState(() => (
-    scheduledClass.date < today ? today : scheduledClass.date
+    normalizeScheduleDate(scheduledClass.date < today ? today : scheduledClass.date)
   ));
   const classHasPassed = hasClassEnded(scheduledClass.date, scheduledClass.end_time, currentTime);
 
@@ -333,7 +334,9 @@ export function ScheduleClassActionsModal({
                     type="date"
                     min={today}
                     value={newDate}
-                    onChange={(event) => setNewDate(event.target.value)}
+                    onChange={(event) => {
+                      if (event.target.value) setNewDate(normalizeScheduleDate(event.target.value));
+                    }}
                     required
                     className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />

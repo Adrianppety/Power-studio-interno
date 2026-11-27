@@ -11,6 +11,7 @@ import { getModalityLabel } from '../../shared/utils/formatters';
 import { findStudentTimeConflict, getClassDisplayStatus, getHourCapacity, hasClassEnded, savePlanSchedule, saveStudentPlan, validateScheduleOccurrences, type ExistingStudentClass, type HourCapacity } from './scheduleValidation';
 import { BookingPlanFields, type BookingType } from './BookingPlanFields';
 import { createDefaultPlanSlots, generatePlanOccurrences, type PlanScheduleSlot } from './planSchedule';
+import { normalizeScheduleDate, shiftScheduleDate } from './scheduleDays';
 import { ScheduleClassActionsModal } from './ScheduleClassActionsModal';
 
 interface ScheduleData {
@@ -89,8 +90,8 @@ function formatSelectedDate(date: string): string {
 
 function getWeekDates(date: string): string[] {
   const firstDay = new Date(`${date}T12:00:00`);
-  firstDay.setDate(firstDay.getDate() - firstDay.getDay());
-  return Array.from({ length: 7 }, (_, index) => {
+  firstDay.setDate(firstDay.getDate() - ((firstDay.getDay() + 6) % 7));
+  return Array.from({ length: 5 }, (_, index) => {
     const day = new Date(firstDay);
     day.setDate(firstDay.getDate() + index);
     return getLocalDateString(day);
@@ -100,7 +101,7 @@ function getWeekDates(date: string): string[] {
 function formatWeekRange(dates: string[]): string {
   const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
   const start = new Date(`${dates[0]}T12:00:00`).toLocaleDateString('pt-BR', options);
-  const end = new Date(`${dates[6]}T12:00:00`).toLocaleDateString('pt-BR', {
+  const end = new Date(`${dates[4]}T12:00:00`).toLocaleDateString('pt-BR', {
     ...options,
     year: 'numeric',
   });
@@ -123,7 +124,7 @@ function getSlotIndex(time: string): number {
 export function AdminSchedule({ modality }: { modality?: Modality }) {
   const queryClient = useQueryClient();
   const currentTime = useCurrentTime();
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => normalizeScheduleDate(getLocalDateString(new Date())));
   const [scheduleView, setScheduleView] = useState<ScheduleView>('day');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[] | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -135,7 +136,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
     account_id: '',
     student_id: '',
     modality: modality ?? 'pilates',
-    date: getLocalDateString(new Date()),
+    date: normalizeScheduleDate(getLocalDateString(new Date())),
     start_time: '09:00',
     end_time: '10:00',
     booking_type: 'single',
@@ -152,7 +153,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
       if (modality) classesQuery = classesQuery.eq('modality', modality);
       if (modality) accountsQuery = accountsQuery.eq('modality', modality);
       if (scheduleView === 'week') {
-        classesQuery = classesQuery.gte('date', weekDates[0]).lte('date', weekDates[6]);
+        classesQuery = classesQuery.gte('date', weekDates[0]).lte('date', weekDates[4]);
       } else {
         classesQuery = classesQuery.eq('date', selectedDate);
       }
@@ -523,7 +524,6 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
 
   const selectAllEmployees = () => setSelectedEmployeeIds(null);
   const formattedDate = scheduleView === 'week' ? formatWeekRange(weekDates) : formatSelectedDate(selectedDate);
-  const dateStep = scheduleView === 'week' ? 7 : 1;
   const modalityLabel = modality ? getModalityLabel(modality) : null;
 
   return (
@@ -550,7 +550,11 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setSelectedDate((date) => shiftDate(date, -dateStep))}
+            onClick={() => setSelectedDate((date) => (
+              scheduleView === 'week'
+                ? normalizeScheduleDate(shiftDate(date, -7))
+                : shiftScheduleDate(date, -1)
+            ))}
             aria-label={scheduleView === 'week' ? 'Semana anterior' : 'Dia anterior'}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -558,19 +562,25 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
           <input
             type="date"
             value={selectedDate}
-            onChange={(event) => setSelectedDate(event.target.value)}
+            onChange={(event) => {
+              if (event.target.value) setSelectedDate(normalizeScheduleDate(event.target.value));
+            }}
             className="rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
             aria-label="Selecionar data da agenda"
           />
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setSelectedDate((date) => shiftDate(date, dateStep))}
+            onClick={() => setSelectedDate((date) => (
+              scheduleView === 'week'
+                ? normalizeScheduleDate(shiftDate(date, 7))
+                : shiftScheduleDate(date, 1)
+            ))}
             aria-label={scheduleView === 'week' ? 'Próxima semana' : 'Próximo dia'}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setSelectedDate(getLocalDateString(new Date()))}>
+          <Button variant="secondary" size="sm" onClick={() => setSelectedDate(normalizeScheduleDate(getLocalDateString(new Date())))}>
             Hoje
           </Button>
           <div className="flex rounded-lg border border-surface-200 bg-white p-1" aria-label="Visualização da agenda">
@@ -699,7 +709,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
                         <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${colors.dot}`} />
                         {employee.name}
                       </h3>
-                      <div className="grid grid-cols-7">
+                      <div className="grid grid-cols-5">
                         {weekDates.map((date) => {
                           const dayClasses = employeeClasses.filter((scheduledClass) => scheduledClass.date === date);
                           return (
@@ -941,7 +951,9 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
             <input
               type="date"
               value={formData.date}
-              onChange={(event) => setFormData({ ...formData, date: event.target.value })}
+              onChange={(event) => {
+                if (event.target.value) setFormData({ ...formData, date: normalizeScheduleDate(event.target.value) });
+              }}
               className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
               required
             />

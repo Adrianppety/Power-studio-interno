@@ -56,7 +56,6 @@ interface CommissionDetail {
   employeeName: string;
   commissionPct: number;
   attendedClasses: number;
-  totalClasses: number;
   monthlyAmountCents: number;
   commissionCents: number;
 }
@@ -478,8 +477,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
         const paymentAmount = charge.totalPaidCents;
         const commissionCents = Math.round(
           paymentAmount
-          * (employee.commission_pct / 100)
-          * (attendedClasses / monthClasses.length),
+          * (employee.commission_pct / 100),
         );
         details.push({
           studentId: charge.studentId,
@@ -490,7 +488,6 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
           employeeName: employee.name,
           commissionPct: employee.commission_pct,
           attendedClasses,
-          totalClasses: monthClasses.length,
           monthlyAmountCents: paymentAmount,
           commissionCents,
         });
@@ -845,7 +842,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
       >
         <div className="space-y-5">
           <p className="text-sm text-surface-600">
-            A comissão considera as aulas concluídas e atualiza automaticamente. Aulas canceladas não entram no cálculo.
+            A comissão aplica o percentual da funcionária ao valor pago do plano mensal de cada aluna com pelo menos uma aula concluída no mês. Aulas avulsas, sessões de Fisio e aulas canceladas ficam fora do cálculo.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Card>
@@ -904,7 +901,6 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
                               Nenhuma aula concluída neste período.
                             </p>
                           ) : details.map((detail) => {
-                            const allAttended = detail.attendedClasses === detail.totalClasses;
                             return (
                               <div
                                 key={`${detail.studentId}-${detail.modality}`}
@@ -917,10 +913,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
                                   </span>
                                 </span>
                                 <span className="text-xs text-surface-600">
-                                  {detail.attendedClasses}/{detail.totalClasses} aulas
-                                  <span className={`ml-2 font-medium ${allAttended ? 'text-green-700' : 'text-amber-700'}`}>
-                                    {allAttended ? 'Todas' : 'Parcial'}
-                                  </span>
+                                  {formatBRL(detail.monthlyAmountCents)} pagos × {detail.commissionPct}% · {detail.attendedClasses} aula(s) atendida(s)
                                 </span>
                                 <span className="font-semibold text-surface-900">
                                   {formatBRL(detail.commissionCents)}

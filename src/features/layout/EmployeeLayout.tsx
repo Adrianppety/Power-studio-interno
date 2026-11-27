@@ -77,11 +77,18 @@ export function EmployeeLayout() {
         {/* Header da Sidebar */}
         <div className="p-4 border-b border-surface-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
-              <Shield className="h-6 w-6 text-green-600" />
-            </div>
+            <div
+              className="h-10 w-10 flex-shrink-0 rounded-xl bg-green-100 bg-no-repeat"
+              role="img"
+              aria-label="Logo PowerStudio"
+              style={{
+                backgroundImage: "url('/logo.jpg')",
+                backgroundSize: '700% 700%',
+                backgroundPosition: '14% center',
+              }}
+            />
             <div>
-              <h1 className="font-bold text-surface-900">Studio Manager</h1>
+              <h1 className="font-bold text-surface-900">PowerStudio</h1>
               <p className="text-xs text-surface-500">Professor</p>
             </div>
           </div>

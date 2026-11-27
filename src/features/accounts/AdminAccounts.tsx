@@ -5,7 +5,19 @@ import { Card, Button, Input, Modal, Badge, Table, SkeletonCard, ConfirmDialog }
 import { Plus, Edit, Trash2, Shield, User } from 'lucide-react';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { TEST_PASSWORD } from '../../shared/constants';
-import type { EmployeeModality } from '../../supabase/types';
+import { getModalityLabel } from '../../shared/utils/formatters';
+import type { Account, Class, ClassRecord, EmployeeModality, Modality, MonthlyCharge, Plan, Student, StudentModality } from '../../supabase/types';
+
+type AccountsTab = 'accounts' | 'patients';
+
+interface EmployeePatientSummary {
+  id: string;
+  employeeName: string;
+  studentName: string;
+  modality: Modality;
+  planName: string;
+  attendedClasses: number;
+}
 
 interface AccountFormData {
   name: string;
@@ -27,9 +39,25 @@ interface AccountRow {
   updated_at: string;
 }
 
+function getCurrentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthPeriod(month: string): { start: string; end: string } {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  return {
+    start: `${month}-01`,
+    end: `${month}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
 export function AdminAccounts() {
   const { account: currentAccount } = useAuth();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<AccountsTab>('accounts');
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [showModal, setShowModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
@@ -47,6 +75,114 @@ export function AdminAccounts() {
         .order('name');
       if (error) throw error;
       return data as AccountRow[];
+    },
+  });
+
+  const {
+    data: employeePatients = [],
+    isLoading: employeePatientsLoading,
+    isError: employeePatientsError,
+    error: employeePatientsErrorDetails,
+  } = useQuery<EmployeePatientSummary[]>({
+    queryKey: ['employee-patient-attendance', selectedMonth],
+    enabled: activeTab === 'patients',
+    queryFn: async () => {
+      const { start, end } = getMonthPeriod(selectedMonth);
+      const [
+        accountsResult,
+        classesResult,
+        studentsResult,
+        plansResult,
+        enrollmentsResult,
+        chargesResult,
+      ] = await Promise.all([
+        supabase.from('accounts').select('*').eq('role', 'employee'),
+        supabase.from('classes').select('*').gte('date', start).lte('date', end).order('date'),
+        supabase.from('students').select('*'),
+        supabase.from('plans').select('*'),
+        supabase.from('student_modalities').select('*'),
+        supabase.from('monthly_charges')
+          .select('student_id,modality,plan_id,plan_name')
+          .eq('period_start', start),
+      ]);
+
+      if (accountsResult.error) throw accountsResult.error;
+      if (classesResult.error) throw classesResult.error;
+      if (studentsResult.error) throw studentsResult.error;
+      if (plansResult.error) throw plansResult.error;
+      if (enrollmentsResult.error) throw enrollmentsResult.error;
+      if (chargesResult.error) throw chargesResult.error;
+
+      const classes = classesResult.data as Class[];
+      if (classes.length === 0) return [];
+
+      const recordsResult = await supabase
+        .from('class_records')
+        .select('class_id,status,attendance')
+        .in('class_id', classes.map((scheduledClass) => scheduledClass.id));
+      if (recordsResult.error) throw recordsResult.error;
+
+      const employeeNames = new Map(
+        (accountsResult.data as Account[]).map((employee) => [employee.id, employee.name]),
+      );
+      const studentNames = new Map(
+        (studentsResult.data as Student[]).map((student) => [student.id, student.name]),
+      );
+      const plansById = new Map(
+        (plansResult.data as Plan[]).map((plan) => [plan.id, plan]),
+      );
+      const recordsByClassId = new Map(
+        (recordsResult.data as Array<Pick<ClassRecord, 'class_id' | 'status' | 'attendance'>>)
+          .map((record) => [record.class_id, record]),
+      );
+      const enrollments = enrollmentsResult.data as StudentModality[];
+      const charges = chargesResult.data as Array<Pick<MonthlyCharge, 'student_id' | 'modality' | 'plan_id' | 'plan_name'>>;
+      const summaries = new Map<string, EmployeePatientSummary>();
+
+      for (const scheduledClass of classes) {
+        const record = recordsByClassId.get(scheduledClass.id);
+        const employeeName = employeeNames.get(scheduledClass.account_id);
+        const studentName = studentNames.get(scheduledClass.student_id);
+        if (
+          !employeeName
+          || !studentName
+          || (record?.status !== 'attended' && record?.attendance !== 'present')
+        ) continue;
+
+        const charge = charges.find((item) => (
+          item.student_id === scheduledClass.student_id
+          && item.modality === scheduledClass.modality
+        ));
+        const enrollment = enrollments
+          .filter((item) => (
+            item.student_id === scheduledClass.student_id
+            && item.modality === scheduledClass.modality
+            && item.start_date <= scheduledClass.date
+          ))
+          .sort((left, right) => right.start_date.localeCompare(left.start_date))[0];
+        const planId = scheduledClass.plan_id ?? charge?.plan_id ?? enrollment?.plan_id;
+        const planName = plansById.get(planId ?? '')?.name ?? charge?.plan_name ?? 'Plano não identificado';
+        const id = `${scheduledClass.account_id}|${scheduledClass.student_id}|${scheduledClass.modality}|${planId ?? planName}`;
+        const existing = summaries.get(id);
+        if (existing) {
+          existing.attendedClasses += 1;
+        } else {
+          summaries.set(id, {
+            id,
+            employeeName,
+            studentName,
+            modality: scheduledClass.modality,
+            planName,
+            attendedClasses: 1,
+          });
+        }
+      }
+
+      return [...summaries.values()].sort((left, right) => (
+        left.employeeName.localeCompare(right.employeeName)
+        || left.studentName.localeCompare(right.studentName)
+        || left.modality.localeCompare(right.modality)
+      ));
     },
   });
 
@@ -69,6 +205,7 @@ export function AdminAccounts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-patient-attendance'] });
       closeModal();
     },
     onError: (error: Error) => {
@@ -91,6 +228,7 @@ export function AdminAccounts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-patient-attendance'] });
       closeModal();
     },
     onError: (error: Error) => {
@@ -107,6 +245,7 @@ export function AdminAccounts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-schedule'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-patient-attendance'] });
       setDeletingAccount(null);
     },
     onError: (error: Error) => {
@@ -183,6 +322,31 @@ export function AdminAccounts() {
         </Button>
       </div>
 
+      <div className="flex gap-2 border-b border-surface-200" role="tablist" aria-label="Contas e pacientes">
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'accounts'}
+          aria-controls="account-list-panel"
+          variant={activeTab === 'accounts' ? 'primary' : 'ghost'}
+          onClick={() => setActiveTab('accounts')}
+        >
+          Contas de funcionárias
+        </Button>
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'patients'}
+          aria-controls="employee-patients-panel"
+          variant={activeTab === 'patients' ? 'primary' : 'ghost'}
+          onClick={() => setActiveTab('patients')}
+        >
+          Pacientes e planos atendidos
+        </Button>
+      </div>
+
+      {activeTab === 'accounts' ? (
+      <div id="account-list-panel" role="tabpanel">
       {/* Aviso de versão de teste */}
       <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
         <Shield className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
@@ -333,6 +497,53 @@ export function AdminAccounts() {
         variant="danger"
         loading={deleteMutation.isPending}
       />
+      </div>
+      ) : (
+        <div id="employee-patients-panel" role="tabpanel">
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-surface-900">Pacientes atendidas por funcionária</h2>
+              <p className="mt-1 text-sm text-surface-500">
+                Lista pacientes com pelo menos uma aula registrada como realizada no mês.
+              </p>
+            </div>
+            <label className="block text-sm font-medium text-surface-700">
+              Mês
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(event) => {
+                  if (event.target.value) setSelectedMonth(event.target.value);
+                }}
+                className="mt-1 block rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </label>
+          </div>
+
+          {employeePatientsLoading ? (
+            <p className="py-8 text-center text-sm text-surface-500">Carregando pacientes atendidas...</p>
+          ) : employeePatientsError ? (
+            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+              Não foi possível carregar as pacientes atendidas: {(employeePatientsErrorDetails as Error).message}
+            </p>
+          ) : (
+            <Table
+              columns={[
+                { key: 'employeeName', header: 'Funcionária' },
+                { key: 'studentName', header: 'Paciente' },
+                { key: 'modality', header: 'Modalidade', render: (row) => getModalityLabel(row.modality) },
+                { key: 'planName', header: 'Plano' },
+                { key: 'attendedClasses', header: 'Aulas atendidas', render: (row) => row.attendedClasses },
+              ]}
+              data={employeePatients}
+              keyExtractor={(row) => row.id}
+              emptyMessage="Nenhuma paciente com aula realizada neste mês."
+            />
+          )}
+        </Card>
+        </div>
+      )}
     </div>
   );
 }
