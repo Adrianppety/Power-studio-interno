@@ -206,4 +206,4 @@ Principais tabelas:
 
 ## 📄 Licença
 
-MIT — Uso livre para o studio.
+MIT — Uso livre para o studio."# Power-studio-interno" 
