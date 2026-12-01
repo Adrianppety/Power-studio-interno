@@ -7,6 +7,7 @@ export type { InputProps, TextareaProps } from './Input';
 export { Select } from './Select';
 export type { SelectProps, SelectOption } from './Select';
 
+export { BrazilianDateInput } from './BrazilianDateInput';
 export { Modal, ConfirmDialog } from './Modal';
 export type { ModalProps, ConfirmDialogProps } from './Modal';
 

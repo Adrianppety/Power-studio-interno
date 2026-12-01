@@ -37,6 +37,7 @@ const modalitySections = [
       dot: 'bg-teal-500',
     },
     children: [
+      { path: '/admin/pilates/overview', label: 'Visão Geral', icon: LayoutDashboard },
       { path: '/admin/pilates/students', label: 'Alunos', icon: Users },
       { path: '/admin/pilates/schedule', label: 'Agenda', icon: Calendar },
       { path: '/admin/pilates/finance', label: 'Financeiro', icon: CreditCard },
@@ -54,6 +55,7 @@ const modalitySections = [
       dot: 'bg-orange-500',
     },
     children: [
+      { path: '/admin/karate/overview', label: 'Visão Geral', icon: LayoutDashboard },
       { path: '/admin/karate/students', label: 'Alunos', icon: Users },
       { path: '/admin/karate/finance', label: 'Financeiro', icon: CreditCard },
       { path: '/admin/karate/prices', label: 'Valores', icon: DollarSign },

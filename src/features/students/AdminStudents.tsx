@@ -148,6 +148,7 @@ export function AdminStudents({ modality }: { modality?: Modality }) {
         queryClient.invalidateQueries({ queryKey: ['employee-students'] }),
         queryClient.invalidateQueries({ queryKey: ['employee-student-modalities'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-schedule'] }),
+        queryClient.invalidateQueries({ queryKey: ['karate-attendance'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
       ]);
@@ -325,7 +326,8 @@ export function AdminStudents({ modality }: { modality?: Modality }) {
 
           <Input
             label="Data de nascimento"
-            type="date"
+            type="text"
+            lang="pt-BR"
             value={formData.birth_date}
             onChange={(event) => setFormData({ ...formData, birth_date: event.target.value })}
           />

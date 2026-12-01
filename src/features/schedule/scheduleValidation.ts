@@ -77,14 +77,15 @@ export async function savePlanSchedule(
 ): Promise<PlanScheduleSaveResult> {
   const todayDate = new Date();
   const today = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
-  const [year, month] = startDate.split('-').map(Number);
-  const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+  const periodEndDate = new Date(`${startDate}T12:00:00`);
+  periodEndDate.setDate(periodEndDate.getDate() + 30);
+  const periodEnd = `${periodEndDate.getFullYear()}-${String(periodEndDate.getMonth() + 1).padStart(2, '0')}-${String(periodEndDate.getDate()).padStart(2, '0')}`;
   const firstFutureDate = startDate > today ? startDate : today;
   const futureOccurrences = occurrences.filter((occurrence) => (
-    occurrence.date >= firstFutureDate && occurrence.date <= monthEnd
+    occurrence.date >= firstFutureDate && occurrence.date <= periodEnd
   ));
   if (futureOccurrences.length === 0) {
-    throw new Error('Não há aulas futuras do plano para agendar neste mês.');
+    throw new Error('Não há aulas futuras do plano dentro do período de 30 dias.');
   }
 
   const { data: existingData, error: existingError } = await supabase
@@ -94,7 +95,7 @@ export async function savePlanSchedule(
     .eq('modality', modality)
     .eq('plan_id', planId)
     .gte('date', firstFutureDate)
-    .lte('date', monthEnd)
+    .lte('date', periodEnd)
     .order('date');
   if (existingError) throw existingError;
 

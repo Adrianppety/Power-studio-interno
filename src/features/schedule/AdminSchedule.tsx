@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../supabase/client';
 import type { Account, Class, ClassRecord, Modality, Plan, Student, StudentModality } from '../../supabase/types';
 import { MAX_ALUNOS_POR_HORA, MODALIDADES } from '../../shared/constants';
-import { Button, Card, Modal } from '../../shared/components';
+import { BrazilianDateInput, Button, Card, Modal } from '../../shared/components';
 import { useCurrentTime } from '../../shared/hooks/useCurrentTime';
 import { getModalityLabel } from '../../shared/utils/formatters';
 import { findStudentTimeConflict, getClassDisplayStatus, getHourCapacity, hasClassEnded, savePlanSchedule, saveStudentPlan, validateScheduleOccurrences, type ExistingStudentClass, type HourCapacity } from './scheduleValidation';
@@ -453,7 +453,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
       try {
         const occurrences = generatePlanOccurrences(selectedPlan!, formData.date, formData.plan_slots);
         if (occurrences.length === 0) {
-          setFormError('Não há aulas do plano entre a data inicial e o fim deste mês.');
+          setFormError('Não há aulas do plano dentro do período de 30 dias.');
           return;
         }
       } catch (error) {
@@ -559,12 +559,9 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <input
-            type="date"
+          <BrazilianDateInput
             value={selectedDate}
-            onChange={(event) => {
-              if (event.target.value) setSelectedDate(normalizeScheduleDate(event.target.value));
-            }}
+            onChange={(value) => setSelectedDate(normalizeScheduleDate(value))}
             className="rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
             aria-label="Selecionar data da agenda"
           />
@@ -950,6 +947,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
               : '2. Data da aula'}
             <input
               type="date"
+              lang="pt-BR"
               value={formData.date}
               onChange={(event) => {
                 if (event.target.value) setFormData({ ...formData, date: normalizeScheduleDate(event.target.value) });
@@ -959,7 +957,7 @@ export function AdminSchedule({ modality }: { modality?: Modality }) {
             />
             {formData.booking_type === 'plan' && selectedPlan?.modality !== 'fisio' && (
               <span className="mt-1 block text-xs font-normal text-surface-500">
-                O plano começa nesta data e as próximas aulas vão até o fim do mês.
+                O plano começa nesta data e as próximas aulas serão agendadas por 30 dias corridos.
               </span>
             )}
           </label>

@@ -4,7 +4,7 @@ import { Calendar, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import { supabase } from '../../supabase/client';
 import type { Class, ClassRecord, Modality, Plan, Student, StudentModality } from '../../supabase/types';
-import { Button, Card, Modal } from '../../shared/components';
+import { BrazilianDateInput, Button, Card, Modal } from '../../shared/components';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { useCurrentTime } from '../../shared/hooks/useCurrentTime';
 import { MAX_ALUNOS_POR_HORA, MODALIDADES } from '../../shared/constants';
@@ -367,7 +367,7 @@ function EmployeeScheduleContent() {
       try {
         const occurrences = generatePlanOccurrences(selectedPlan!, formData.date, formData.plan_slots);
         if (occurrences.length === 0) {
-          setFormError('Não há aulas do plano entre a data inicial e o fim deste mês.');
+          setFormError('Não há aulas do plano dentro do período de 30 dias.');
           return;
         }
       } catch (error) {
@@ -467,12 +467,9 @@ function EmployeeScheduleContent() {
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <input
-          type="date"
+        <BrazilianDateInput
           value={selectedDate}
-          onChange={(event) => {
-            if (event.target.value) setSelectedDate(normalizeScheduleDate(event.target.value));
-          }}
+          onChange={(value) => setSelectedDate(normalizeScheduleDate(value))}
           className="rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
           aria-label="Selecionar data"
         />
@@ -657,6 +654,7 @@ function EmployeeScheduleContent() {
               : '2. Data da aula'}
             <input
               type="date"
+              lang="pt-BR"
               value={formData.date}
               onChange={(event) => {
                 if (event.target.value) setFormData({ ...formData, date: normalizeScheduleDate(event.target.value) });
@@ -666,7 +664,7 @@ function EmployeeScheduleContent() {
             />
             {formData.booking_type === 'plan' && selectedPlan?.modality !== 'fisio' && (
               <span className="mt-1 block text-xs font-normal text-surface-500">
-                O plano começa nesta data e as próximas aulas vão até o fim do mês.
+                O plano começa nesta data e as próximas aulas serão agendadas por 30 dias corridos.
               </span>
             )}
           </label>

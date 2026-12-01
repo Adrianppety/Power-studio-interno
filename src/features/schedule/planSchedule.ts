@@ -11,6 +11,12 @@ export interface ScheduleOccurrence extends PlanScheduleSlot {
   date: string;
 }
 
+export function getPlanPeriodEnd(startDate: string): Date {
+  const periodEnd = new Date(`${normalizeScheduleDate(startDate)}T12:00:00`);
+  periodEnd.setDate(periodEnd.getDate() + 30);
+  return periodEnd;
+}
+
 export function getPlanSessionCount(plan: Plan): number {
   if (plan.modality === 'fisio') return 1;
   if (plan.frequency === 'monthly_tue_thu') return 2;
@@ -74,8 +80,7 @@ export function generatePlanOccurrences(
   }
 
   const start = new Date(`${startDate}T12:00:00`);
-  const [year, month] = startDate.split('-').map(Number);
-  const monthEnd = new Date(year, month, 0, 12);
+  const periodEnd = getPlanPeriodEnd(startDate);
   const occurrences: ScheduleOccurrence[] = [];
 
   slots.forEach((slot) => {
@@ -87,7 +92,7 @@ export function generatePlanOccurrences(
     const daysUntilWeekday = (slot.weekday - firstOccurrence.getDay() + 7) % 7;
     firstOccurrence.setDate(firstOccurrence.getDate() + daysUntilWeekday);
 
-    for (const date = new Date(firstOccurrence); date <= monthEnd; date.setDate(date.getDate() + 7)) {
+    for (const date = new Date(firstOccurrence); date <= periodEnd; date.setDate(date.getDate() + 7)) {
       occurrences.push({
         ...slot,
         date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,

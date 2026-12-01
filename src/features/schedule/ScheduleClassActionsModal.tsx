@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Class, ClassRecord } from '../../supabase/types';
 import { supabase } from '../../supabase/client';
-import { Button, Modal } from '../../shared/components';
+import { BrazilianDateInput, Button, Modal } from '../../shared/components';
 import { formatDateBR } from '../../shared/utils/formatters';
 import { useCurrentTime } from '../../shared/hooks/useCurrentTime';
 import { hasClassEnded, validateScheduleOccurrences } from './scheduleValidation';
@@ -28,6 +28,8 @@ export function ScheduleClassActionsModal({
   const [newDate, setNewDate] = useState(() => (
     normalizeScheduleDate(scheduledClass.date < today ? today : scheduledClass.date)
   ));
+  const [newStartTime, setNewStartTime] = useState(() => scheduledClass.start_time.slice(0, 5));
+  const [newEndTime, setNewEndTime] = useState(() => scheduledClass.end_time.slice(0, 5));
   const classHasPassed = hasClassEnded(scheduledClass.date, scheduledClass.end_time, currentTime);
 
   const recordQuery = useQuery<ScheduleClassRecord | null>({
@@ -56,35 +58,31 @@ export function ScheduleClassActionsModal({
   };
 
   const rescheduleMutation = useMutation({
-    mutationFn: async (date: string) => {
+    mutationFn: async ({ date, startTime, endTime }: { date: string; startTime: string; endTime: string }) => {
       const missedRecord = recordQuery.data?.status === 'missed' || recordQuery.data?.attendance === 'absent';
       if (hasClassEnded(scheduledClass.date, scheduledClass.end_time, currentTime) && !missedRecord) {
         throw new Error('Uma aula que já passou não pode ser remarcada.');
       }
-      if (date === scheduledClass.date) {
-        throw new Error('Escolha um dia diferente do agendamento atual.');
+      if (
+        date === scheduledClass.date
+        && startTime === scheduledClass.start_time.slice(0, 5)
+        && endTime === scheduledClass.end_time.slice(0, 5)
+      ) {
+        throw new Error('Altere o dia ou o horário desta aula antes de remarcar.');
       }
       if (date < today) {
         throw new Error('Escolha hoje ou uma data futura para remarcar a aula.');
       }
+      if (startTime >= endTime) {
+        throw new Error('O horário de término deve ser depois do horário de início.');
+      }
 
       const occurrence = {
         date,
-        start_time: scheduledClass.start_time.slice(0, 5),
-        end_time: scheduledClass.end_time.slice(0, 5),
+        start_time: startTime,
+        end_time: endTime,
         weekday: new Date(`${date}T12:00:00`).getDay(),
       };
-      const { data: classesOnDate, error: classesOnDateError } = await supabase
-        .from('classes')
-        .select('id')
-        .eq('student_id', scheduledClass.student_id)
-        .eq('date', date);
-      if (classesOnDateError) throw classesOnDateError;
-      const existingClassesOnDate = (classesOnDate ?? []) as Array<Pick<Class, 'id'>>;
-      if (existingClassesOnDate.some((existingClass) => existingClass.id !== scheduledClass.id)) {
-        throw new Error('A aluna já tem uma aula marcada nesse dia. Escolha outra data.');
-      }
-
       await validateScheduleOccurrences(
         scheduledClass.account_id,
         scheduledClass.student_id,
@@ -94,7 +92,7 @@ export function ScheduleClassActionsModal({
 
       const { error } = await supabase
         .from('classes')
-        .update({ date })
+        .update({ date, start_time: startTime, end_time: endTime })
         .eq('id', scheduledClass.id);
       if (error) throw error;
 
@@ -325,30 +323,57 @@ export function ScheduleClassActionsModal({
                 className="space-y-3 rounded-lg border border-surface-200 p-3"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  rescheduleMutation.mutate(newDate);
+                  rescheduleMutation.mutate({ date: newDate, startTime: newStartTime, endTime: newEndTime });
                 }}
               >
-                <label className="block text-sm font-medium text-surface-700">
-                  Mudar o dia desta aula
-                  <input
-                    type="date"
-                    min={today}
-                    value={newDate}
-                    onChange={(event) => {
-                      if (event.target.value) setNewDate(normalizeScheduleDate(event.target.value));
-                    }}
-                    required
-                    className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="col-span-2 block text-sm font-medium text-surface-700">
+                    Dia da aula
+                    <BrazilianDateInput
+                      min={today}
+                      value={newDate}
+                      onChange={(value) => setNewDate(normalizeScheduleDate(value))}
+                      required
+                      className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                  </label>
+                  <label className="flex min-h-16 flex-col justify-end text-sm font-medium text-surface-700">
+                    <span>Horário de início</span>
+                    <input
+                      type="time"
+                      value={newStartTime}
+                      onChange={(event) => setNewStartTime(event.target.value)}
+                      required
+                      className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                  </label>
+                  <label className="flex min-h-16 flex-col justify-end text-sm font-medium text-surface-700">
+                    <span>Horário de término</span>
+                    <input
+                      type="time"
+                      value={newEndTime}
+                      onChange={(event) => setNewEndTime(event.target.value)}
+                      required
+                      className="mt-1 w-full rounded-lg border border-surface-300 bg-white px-3 py-2 font-normal text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                  </label>
+                </div>
                 <p className="text-xs text-surface-500">
-                  O horário e a professora serão mantidos. Apenas esta aula será alterada.
+                  A professora será mantida. Apenas esta aula será alterada.
                   {alreadyMissed && ' A falta será removida ao remarcar.'}
                 </p>
                 <Button
                   type="submit"
                   loading={rescheduleMutation.isPending}
-                  disabled={recordQuery.isLoading || recordQuery.isError || newDate === scheduledClass.date}
+                  disabled={
+                    recordQuery.isLoading
+                    || recordQuery.isError
+                    || (
+                      newDate === scheduledClass.date
+                      && newStartTime === scheduledClass.start_time.slice(0, 5)
+                      && newEndTime === scheduledClass.end_time.slice(0, 5)
+                    )
+                  }
                   className="w-full"
                 >
                   Remarcar aula

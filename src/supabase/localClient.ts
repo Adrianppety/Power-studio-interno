@@ -29,6 +29,7 @@ function getStorage<T>(key: string, fallback: T[] = []): T[] {
     return data ? JSON.parse(data) : fallback;
   } catch {
     return fallback;
+
   }
 }
 

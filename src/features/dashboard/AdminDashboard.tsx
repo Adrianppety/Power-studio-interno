@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import { Card, CardHeader, Badge, Table, SkeletonCard } from '../../shared/components';
 import { formatBRL, formatDateBR, getModalityLabel, getModalityColor, cn } from '../../shared/utils/formatters';
 import { supabase } from '../../supabase/client';
-import { Users, Calendar, CreditCard, AlertTriangle, Shield } from 'lucide-react';
+import { Users, Calendar, CreditCard, Shield } from 'lucide-react';
 
 interface DashboardStats {
   totalStudents: number;
   totalAccounts: number;
   classesToday: number;
+  totalScheduledClasses: number;
   totalClassesHeld: number;
   totalPending: number;
   recentClasses: Array<{
@@ -35,86 +36,110 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboard-stats', modality],
     queryFn: async () => {
-      const studentsQuery = modality
-        ? supabase
-            .from('student_modalities')
-            .select('student_id', { count: 'exact', head: true })
-            .eq('modality', modality)
-            .eq('status', 'active')
-        : supabase.from('students').select('*', { count: 'exact', head: true });
-      const accountsQuery = modality
-        ? supabase.from('classes').select('account_id').eq('modality', modality)
-        : supabase.from('accounts').select('*', { count: 'exact', head: true });
-      let recentClassesQuery = supabase
-        .from('classes')
-        .select('*, student:students(name), account:accounts(name)')
-        .order('date', { ascending: false })
-        .limit(10);
-      let recentPaymentsQuery = supabase
-        .from('payments')
-        .select('*, student:students(name), account:accounts(name)')
-        .order('date', { ascending: false })
-        .limit(10);
       const now = new Date();
       const today = [
         now.getFullYear(),
         String(now.getMonth() + 1).padStart(2, '0'),
         String(now.getDate()).padStart(2, '0'),
       ].join('-');
-      let totalClassesQuery = supabase
-        .from('classes')
-        .select('id', { count: 'exact', head: true })
-        .lt('date', today);
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
 
-      if (modality) {
-        recentClassesQuery = recentClassesQuery.eq('modality', modality);
-        recentPaymentsQuery = recentPaymentsQuery.eq('modality', modality);
-        totalClassesQuery = totalClassesQuery.eq('modality', modality);
-      }
-
-      const [
-        studentsResult,
-        accountsResult,
-        recentClassesResult,
-        recentPaymentsResult,
-        totalClassesResult,
-      ] = await Promise.all([
-        studentsQuery,
-        accountsQuery,
-        recentClassesQuery,
-        recentPaymentsQuery,
-        totalClassesQuery,
+      const [studentsResult, modalitiesResult, accountsResult, classesResult, paymentsResult] = await Promise.all([
+        supabase.from('students').select('*'),
+        supabase.from('student_modalities').select('*'),
+        supabase.from('accounts').select('*'),
+        supabase.from('classes').select('*'),
+        supabase.from('payments').select('*'),
       ]);
 
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-      let monthlyPaymentsQuery = supabase
-        .from('payments')
-        .select('amount_cents')
-        .gte('date', monthStart);
-      if (modality) monthlyPaymentsQuery = monthlyPaymentsQuery.eq('modality', modality);
-      const { data: monthlyPayments } = await monthlyPaymentsQuery;
+      if (studentsResult.error) throw studentsResult.error;
+      if (modalitiesResult.error) throw modalitiesResult.error;
+      if (accountsResult.error) throw accountsResult.error;
+      if (classesResult.error) throw classesResult.error;
+      if (paymentsResult.error) throw paymentsResult.error;
 
-      const monthlyRevenue = (monthlyPayments as Array<{ amount_cents: number }> | null)
-        ?.reduce((sum, payment) => sum + payment.amount_cents, 0) ?? 0;
+      const allStudents = (studentsResult.data ?? []) as Array<{ id: string; name: string }>;
+      const allModalities = (modalitiesResult.data ?? []) as Array<{ student_id: string; modality: string }>;
+      const allAccounts = (accountsResult.data ?? []) as Array<{ id: string; name: string; role: string; modality: string | null }>;
+      const allClasses = (classesResult.data ?? []) as Array<{
+        id: string;
+        date: string;
+        start_time: string;
+        modality: string;
+        student_id: string;
+        account_id: string;
+      }>;
+      const allPayments = (paymentsResult.data ?? []) as Array<{
+        id: string;
+        date: string;
+        amount_cents: number;
+        modality: string;
+        student_id: string;
+        account_id: string;
+      }>;
 
-      let todayClassesQuery = supabase
-        .from('classes')
-        .select('*', { count: 'exact', head: true })
-        .eq('date', today);
-      if (modality) todayClassesQuery = todayClassesQuery.eq('modality', modality);
-      const { count: classesToday } = await todayClassesQuery;
+      const studentsById = new Map(allStudents.map((student) => [student.id, student.name]));
+      const accountsById = new Map(allAccounts.map((account) => [account.id, account.name]));
+
+      const filteredModalities = modality
+        ? allModalities.filter((row) => row.modality === modality)
+        : allModalities;
+      const filteredClasses = modality
+        ? allClasses.filter((row) => row.modality === modality)
+        : allClasses;
+      const filteredPayments = modality
+        ? allPayments.filter((row) => row.modality === modality)
+        : allPayments;
+
+      const totalStudents = new Set(filteredModalities.map((row) => row.student_id).filter(Boolean)).size;
       const totalAccounts = modality
-        ? new Set((accountsResult.data ?? []).map((item: { account_id: string }) => item.account_id)).size
-        : accountsResult.count ?? 0;
+        ? new Set(
+          allAccounts
+            .filter((account) => account.role === 'employee' && account.modality === modality)
+            .map((account) => account.id)
+        ).size
+        : new Set(allAccounts.filter((account) => account.role === 'employee').map((account) => account.id)).size;
+
+      const classesToday = filteredClasses.filter((row) => row.date === today).length;
+      const totalScheduledClasses = filteredClasses.length;
+      const totalClassesHeld = filteredClasses.filter((row) => row.date < today).length;
+      const monthlyRevenue = filteredPayments
+        .filter((row) => row.date >= monthStart)
+        .reduce((sum, payment) => sum + payment.amount_cents, 0);
+
+      const recentClasses = [...filteredClasses]
+        .sort((left, right) => right.date.localeCompare(left.date) || right.start_time.localeCompare(left.start_time))
+        .slice(0, 10)
+        .map((row) => ({
+          id: row.id,
+          date: row.date,
+          start_time: row.start_time,
+          modality: row.modality,
+          student: studentsById.get(row.student_id) ? { name: studentsById.get(row.student_id)! } : null,
+          account: accountsById.get(row.account_id) ? { name: accountsById.get(row.account_id)! } : null,
+        }));
+
+      const recentPayments = [...filteredPayments]
+        .sort((left, right) => right.date.localeCompare(left.date))
+        .slice(0, 10)
+        .map((row) => ({
+          id: row.id,
+          date: row.date,
+          amount_cents: row.amount_cents,
+          modality: row.modality,
+          student: studentsById.get(row.student_id) ? { name: studentsById.get(row.student_id)! } : null,
+          account: accountsById.get(row.account_id) ? { name: accountsById.get(row.account_id)! } : null,
+        }));
 
       return {
-        totalStudents: studentsResult.count ?? 0,
+        totalStudents,
         totalAccounts,
-        classesToday: classesToday ?? 0,
-        totalClassesHeld: totalClassesResult.count ?? 0,
+        classesToday,
+        totalScheduledClasses,
+        totalClassesHeld,
         totalPending: monthlyRevenue,
-        recentClasses: (recentClassesResult.data as DashboardStats['recentClasses']) ?? [],
-        recentPayments: (recentPaymentsResult.data as DashboardStats['recentPayments']) ?? [],
+        recentClasses,
+        recentPayments,
       };
     },
   });
@@ -134,13 +159,15 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
       color: 'bg-green-100 text-green-600',
       iconBg: 'bg-green-500',
     },
-    {
-      title: 'Aulas Hoje',
-      value: stats?.classesToday ?? 0,
-      icon: Calendar,
-      color: 'bg-purple-100 text-purple-600',
-      iconBg: 'bg-purple-500',
-    },
+    ...(modality !== 'karate'
+      ? [{
+          title: 'Aulas Marcadas',
+          value: stats?.totalScheduledClasses ?? 0,
+          icon: Calendar,
+          color: 'bg-purple-100 text-purple-600',
+          iconBg: 'bg-purple-500',
+        }]
+      : []),
     {
       title: 'Receita (Mês)',
       value: formatBRL(stats?.totalPending ?? 0),
@@ -161,10 +188,6 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
           <p className="text-surface-500 mt-1">
             {modalityLabel ? `Resumo dos indicadores de ${modalityLabel}` : 'Visão geral do studio'}
           </p>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-surface-500">
-          <AlertTriangle className="h-4 w-4 text-amber-500" />
-          <span>Versão de teste — dados apenas visuais</span>
         </div>
       </div>
 
@@ -198,24 +221,42 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
             </div>
           </Card>
         </Link>
-        <Card className="hover:shadow-md transition-shadow cursor-pointer">
-          <CardHeader title="Nova Conta" subtitle="Adicionar professor" />
-          <div className="flex items-center justify-center h-12 text-green-600">
-            <Shield className="h-8 w-8" />
-          </div>
-        </Card>
-        <Card className="hover:shadow-md transition-shadow cursor-pointer">
-          <CardHeader title="Configurar Planos" subtitle="Preços e modalidades" />
-          <div className="flex items-center justify-center h-12 text-purple-600">
-            <CreditCard className="h-8 w-8" />
-          </div>
-        </Card>
-        <Card className="hover:shadow-md transition-shadow cursor-pointer">
-          <CardHeader title="Ver Agenda" subtitle="Agendamentos da semana" />
-          <div className="flex items-center justify-center h-12 text-amber-600">
-            <Calendar className="h-8 w-8" />
-          </div>
-        </Card>
+        <Link
+          to="/admin/accounts"
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+        >
+          <Card className="hover:shadow-md transition-shadow cursor-pointer">
+            <CardHeader title="Nova Conta" subtitle="Adicionar professor" />
+            <div className="flex items-center justify-center h-12 text-green-600">
+              <Shield className="h-8 w-8" />
+            </div>
+          </Card>
+        </Link>
+        <Link
+          to={modality ? `/admin/${modality}/prices` : '/admin/plans'}
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+        >
+          <Card className="hover:shadow-md transition-shadow cursor-pointer">
+            <CardHeader title="Configurar Planos" subtitle="Preços e modalidades" />
+            <div className="flex items-center justify-center h-12 text-purple-600">
+              <CreditCard className="h-8 w-8" />
+            </div>
+          </Card>
+        </Link>
+        <Link
+          to={modality === 'pilates' ? '/admin/pilates/schedule' : modality === 'karate' ? '/admin/karate' : '/admin/schedule'}
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+        >
+          <Card className="hover:shadow-md transition-shadow cursor-pointer">
+            <CardHeader
+              title={modality === 'karate' ? 'Fazer Chamada' : 'Ver Agenda'}
+              subtitle={modality === 'karate' ? 'Presença e frequência dos alunos' : 'Agendamentos da semana'}
+            />
+            <div className="flex items-center justify-center h-12 text-amber-600">
+              <Calendar className="h-8 w-8" />
+            </div>
+          </Card>
+        </Link>
       </div>
 
       {/* Últimas aulas */}

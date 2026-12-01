@@ -130,7 +130,7 @@ export function BookingPlanFields({
             <p className="text-xs text-surface-600">
               {isFisioPlan
                 ? 'O plano de Fisio corresponde a uma sessão; será criada somente na data escolhida.'
-                : 'As aulas serão repetidas nos dias e horários abaixo, a partir da data inicial até o último dia deste mês.'}
+                : 'As aulas serão repetidas nos dias e horários abaixo durante 30 dias corridos, a partir da data inicial.'}
             </p>
             {!isFisioPlan && (
               <p className="mt-1 text-xs text-surface-600">

@@ -7,14 +7,13 @@ import { AdminAccounts } from './features/accounts/AdminAccounts';
 import { AdminStudents } from './features/students/AdminStudents';
 import { AdminPlans } from './features/plans/AdminPlans';
 import { AdminSchedule } from './features/schedule/AdminSchedule';
-import { AdminPilates } from './features/pilates/AdminPilates';
-import { AdminKarate } from './features/karate/AdminKarate';
 import { AdminPayments } from './features/payments/AdminPayments';
 import { AdminVacancies } from './features/vacancies/AdminVacancies';
 import { EmployeeSchedule } from './features/schedule/EmployeeSchedule';
 import { EmployeeStudents } from './features/students/EmployeeStudents';
 import { EmployeePilates } from './features/pilates/EmployeePilates';
 import { EmployeeKarate } from './features/karate/EmployeeKarate';
+import { AdminKarate } from './features/karate/AdminKarate';
 
 // Rotas protegidas - verificação de role será feita no layout
 export const router = createBrowserRouter([
@@ -30,8 +29,10 @@ export const router = createBrowserRouter([
       { path: 'admin/students', element: <AdminStudents /> },
       { path: 'admin/plans', element: <AdminPlans /> },
       { path: 'admin/schedule', element: <AdminSchedule /> },
-      { path: 'admin/pilates', element: <AdminPilates /> },
+      { path: 'admin/pilates', element: <AdminDashboard modality="pilates" /> },
+      { path: 'admin/pilates/overview', element: <AdminDashboard modality="pilates" /> },
       { path: 'admin/karate', element: <AdminKarate /> },
+      { path: 'admin/karate/overview', element: <AdminDashboard modality="karate" /> },
       { path: 'admin/payments', element: <AdminPayments /> },
       { path: 'admin/vacancies', element: <AdminVacancies /> },
       { path: 'admin/pilates/students', element: <AdminStudents modality="pilates" /> },
