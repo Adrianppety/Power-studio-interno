@@ -248,7 +248,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
           </Card>
         </Link>
         <Link
-          to={modality === 'pilates' ? '/admin/pilates/schedule' : modality === 'karate' ? '/admin/karate' : modality === 'kick' ? '/admin/kickbox/attendance' : '/admin/schedule'}
+          to={modality === 'pilates' ? '/admin/pilates/schedule' : modality === 'karate' ? '/admin/karate' : modality === 'kick' ? '/admin/kickbox' : '/admin/schedule'}
           className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -271,7 +271,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
             ? `${stats.totalClassesHeld} ${stats.totalClassesHeld === 1 ? 'aula já realizada' : 'aulas já realizadas'}`
             : undefined}
           action={
-            <a href={modality === 'kick' ? '/admin/kickbox/attendance' : modality === 'karate' ? '/admin/karate' : modality ? `/admin/${modality}/schedule` : '/admin/schedule'} className="text-sm text-primary-600 hover:underline">
+            <a href={modality === 'kick' ? '/admin/kickbox' : modality === 'karate' ? '/admin/karate' : modality ? `/admin/${modality}/schedule` : '/admin/schedule'} className="text-sm text-primary-600 hover:underline">
               Ver todas →
             </a>
           }

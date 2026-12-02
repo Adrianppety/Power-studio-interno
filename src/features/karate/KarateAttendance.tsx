@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardList, Plus, UserX } from 'lucide-react';
 import { supabase } from '../../supabase/client';
 import type { Account, Class, ClassRecord, Student, StudentModality } from '../../supabase/types';
-import { BrazilianDateInput, Button, Card, CardHeader } from '../../shared/components';
+import { Button, Card, CardHeader } from '../../shared/components';
 
 interface AttendanceData {
   accounts: Account[];
@@ -31,7 +31,7 @@ export function KarateAttendance({
 }) {
   const queryClient = useQueryClient();
   const modalityLabel = modality === 'kick' ? 'Kickbox' : 'Karatê';
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date()));
+  const selectedDate = getLocalDateString(new Date());
   const [selectedAccountId, setSelectedAccountId] = useState(accountId ?? '');
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('19:00');
@@ -257,15 +257,6 @@ export function KarateAttendance({
         <CardHeader title={`Fazer chamada · ${modalityLabel}`} subtitle="Registre a presença ou ausência de cada aula do dia" />
         <div className="space-y-4 p-4 pt-0">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="block text-sm font-medium text-surface-700">
-              Data da chamada
-              <BrazilianDateInput
-                value={selectedDate}
-                onChange={setSelectedDate}
-                className="mt-1 block rounded-lg border border-surface-300 bg-white px-3 py-2 text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </label>
-
             {!accountId && (
               <label className="block text-sm font-medium text-surface-700">
                 Professor
