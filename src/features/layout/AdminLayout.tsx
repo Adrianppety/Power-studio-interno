@@ -18,8 +18,8 @@ import { useEffect, useState } from 'react';
 import { cn } from '../../shared/utils/formatters';
 
 const navItems = [
-  { path: '/admin/dashboard', label: 'Visão Geral', icon: LayoutDashboard },
-  { path: '/admin/accounts', label: 'Contas', icon: Shield },
+  { path: '/admin/dashboard', label: 'Visão Geral', icon: LayoutDashboard, iconSrc: '/icones_new/casa.png' },
+  { path: '/admin/accounts', label: 'Contas', icon: Shield, iconSrc: '/icones_new/usuario.png' },
 ];
 
 const modalitySections = [
@@ -34,11 +34,11 @@ const modalitySections = [
       dot: 'bg-teal-500',
     },
     children: [
-      { path: '/admin/pilates/overview', label: 'Visão Geral', icon: LayoutDashboard },
-      { path: '/admin/pilates/students', label: 'Alunos', icon: Users },
-      { path: '/admin/pilates/schedule', label: 'Agenda', icon: Calendar },
-      { path: '/admin/pilates/finance', label: 'Financeiro', icon: CreditCard },
-      { path: '/admin/pilates/prices', label: 'Valores', icon: DollarSign },
+      { path: '/admin/pilates/overview', label: 'Visão Geral', icon: LayoutDashboard, iconSrc: '/icones_new/casa.png' },
+      { path: '/admin/pilates/students', label: 'Alunos', icon: Users, iconSrc: '/icones_new/usuario.png' },
+      { path: '/admin/pilates/schedule', label: 'Agenda', icon: Calendar, iconSrc: '/icones_new/cardapio.png' },
+      { path: '/admin/pilates/finance', label: 'Financeiro', icon: CreditCard, iconSrc: '/icones_new/banco-dados.png' },
+      { path: '/admin/pilates/prices', label: 'Valores', icon: DollarSign, iconSrc: '/icones_new/configuracoes.png' },
     ],
   },
   {
@@ -52,10 +52,10 @@ const modalitySections = [
       dot: 'bg-orange-500',
     },
     children: [
-      { path: '/admin/karate/overview', label: 'Visão Geral', icon: LayoutDashboard },
-      { path: '/admin/karate/students', label: 'Alunos', icon: Users },
-      { path: '/admin/karate/finance', label: 'Financeiro', icon: CreditCard },
-      { path: '/admin/karate/prices', label: 'Valores', icon: DollarSign },
+      { path: '/admin/karate/overview', label: 'Visão Geral', icon: LayoutDashboard, iconSrc: '/icones_new/casa.png' },
+      { path: '/admin/karate/students', label: 'Alunos', icon: Users, iconSrc: '/icones_new/usuario.png' },
+      { path: '/admin/karate/finance', label: 'Financeiro', icon: CreditCard, iconSrc: '/icones_new/banco-dados.png' },
+      { path: '/admin/karate/prices', label: 'Valores', icon: DollarSign, iconSrc: '/icones_new/configuracoes.png' },
     ],
   },
   {
@@ -69,10 +69,10 @@ const modalitySections = [
       dot: 'bg-red-500',
     },
     children: [
-      { path: '/admin/kickbox/overview', label: 'Visão Geral', icon: LayoutDashboard },
-      { path: '/admin/kickbox/students', label: 'Alunos', icon: Users },
-      { path: '/admin/kickbox/finance', label: 'Financeiro', icon: CreditCard },
-      { path: '/admin/kickbox/prices', label: 'Valores', icon: DollarSign },
+      { path: '/admin/kickbox/overview', label: 'Visão Geral', icon: LayoutDashboard, iconSrc: '/icones_new/casa.png' },
+      { path: '/admin/kickbox/students', label: 'Alunos', icon: Users, iconSrc: '/icones_new/usuario.png' },
+      { path: '/admin/kickbox/finance', label: 'Financeiro', icon: CreditCard, iconSrc: '/icones_new/banco-dados.png' },
+      { path: '/admin/kickbox/prices', label: 'Valores', icon: DollarSign, iconSrc: '/icones_new/configuracoes.png' },
     ],
   },
 ] as const;
@@ -147,7 +147,7 @@ export function AdminLayout() {
               role="img"
               aria-label="Logo PowerStudio"
               style={{
-                backgroundImage: "url('/logo.jpg')",
+                backgroundImage: "url('/icons/logo.jpg')",
                 backgroundSize: '700% 700%',
                 backgroundPosition: '14% center',
               }}
@@ -212,7 +212,9 @@ export function AdminLayout() {
                             )
                           }
                         >
-                          <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                          {'iconSrc' in item
+                            ? <img src={item.iconSrc} alt="" className="h-4 w-4 flex-shrink-0 object-contain" />
+                            : <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />}
                           {item.label}
                         </NavLink>
                       );
@@ -239,7 +241,7 @@ export function AdminLayout() {
                 )
               }
             >
-              <item.icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+              <img src={item.iconSrc} alt="" className="h-5 w-5 flex-shrink-0 object-contain" />
               {item.label}
             </NavLink>
           ))}

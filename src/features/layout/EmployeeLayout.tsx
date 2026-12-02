@@ -21,14 +21,14 @@ export function EmployeeLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const modality = account?.modality ?? 'pilates';
   const controlItem = modality === 'karate'
-    ? { path: '/employee/karate', label: 'Chamada Karatê', icon: ClipboardList }
+    ? { path: '/employee/karate', label: 'Chamada Karatê', icon: ClipboardList, iconSrc: '/icones_new/estrela.png' }
     : modality === 'kick'
-      ? { path: '/employee/kick', label: 'Chamada Kickbox', icon: ClipboardList }
+      ? { path: '/employee/kick', label: 'Chamada Kickbox', icon: ClipboardList, iconSrc: '/icones_new/estrela.png' }
       : null;
   const navItems = [
-    { path: '/employee/overview', label: 'Visão Geral', icon: LayoutDashboard },
-    ...(modality === 'pilates' ? [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar }] : []),
-    { path: '/employee/students', label: 'Alunos', icon: Users },
+    { path: '/employee/overview', label: 'Visão Geral', icon: LayoutDashboard, iconSrc: '/icones_new/casa.png' },
+    ...(modality === 'pilates' ? [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar, iconSrc: '/icones_new/cardapio.png' }] : []),
+    { path: '/employee/students', label: 'Alunos', icon: Users, iconSrc: '/icones_new/usuario.png' },
     ...(controlItem ? [controlItem] : []),
   ];
   const modalityLabel = modality === 'karate' ? 'Karatê' : modality === 'kick' ? 'Kickbox' : 'Pilates';
@@ -106,7 +106,7 @@ export function EmployeeLayout() {
               role="img"
               aria-label="Logo PowerStudio"
               style={{
-                backgroundImage: "url('/logo.jpg')",
+                backgroundImage: "url('/icons/logo.jpg')",
                 backgroundSize: '700% 700%',
                 backgroundPosition: '14% center',
               }}
@@ -140,7 +140,9 @@ export function EmployeeLayout() {
                     : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
                 )}
               >
-                <item.icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                {'iconSrc' in item
+                  ? <img src={item.iconSrc} alt="" className="h-5 w-5 flex-shrink-0 object-contain" />
+                  : null}
                 {item.label}
               </NavLink>
             );
