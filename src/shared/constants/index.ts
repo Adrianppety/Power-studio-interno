@@ -5,7 +5,7 @@ export const MODALIDADES = [
   { id: 'pilates', label: 'Pilates', color: 'bg-purple-100 text-purple-700' },
   { id: 'fisio', label: 'Fisio', color: 'bg-blue-100 text-blue-700' },
   { id: 'karate', label: 'Karatê', color: 'bg-orange-100 text-orange-700' },
-  { id: 'kick', label: 'Kick', color: 'bg-red-100 text-red-700' },
+  { id: 'kick', label: 'Kickbox', color: 'bg-red-100 text-red-700' },
 ] as const;
 
 export type Modalidade = typeof MODALIDADES[number]['id'];

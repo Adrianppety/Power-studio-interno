@@ -31,8 +31,9 @@ interface DashboardStats {
   }>;
 }
 
-export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }) {
-  const modalityLabel = modality === 'pilates' ? 'Pilates' : modality === 'karate' ? 'Karatê' : null;
+export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' | 'kick' }) {
+  const modalityLabel = modality ? getModalityLabel(modality) : null;
+  const modalityRoute = modality === 'kick' ? 'kickbox' : modality;
 
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboard-stats', modality],
@@ -160,7 +161,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
       color: 'bg-green-100 text-green-600',
       iconBg: 'bg-green-500',
     },
-    ...(modality !== 'karate'
+    ...(modality !== 'karate' && modality !== 'kick'
       ? [{
           title: 'Aulas Marcadas',
           value: stats?.totalScheduledClasses ?? 0,
@@ -183,7 +184,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className={`text-2xl font-bold ${modality === 'pilates' ? 'text-teal-700' : modality === 'karate' ? 'text-orange-700' : 'text-surface-900'}`}>
+          <h1 className={`text-2xl font-bold ${modality === 'pilates' ? 'text-teal-700' : modality === 'karate' ? 'text-orange-700' : modality === 'kick' ? 'text-red-700' : 'text-surface-900'}`}>
             {modalityLabel ? `Visão Geral · ${modalityLabel}` : 'Visão Geral'}
           </h1>
           <p className="text-surface-500 mt-1">
@@ -214,7 +215,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
       {/* Ações rápidas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
-          to={modality ? `/admin/${modality}/students` : '/admin/students'}
+          to={modalityRoute ? `/admin/${modalityRoute}/students` : '/admin/students'}
           className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -236,7 +237,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
           </Card>
         </Link>
         <Link
-          to={modality ? `/admin/${modality}/prices` : '/admin/plans'}
+          to={modalityRoute ? `/admin/${modalityRoute}/prices` : '/admin/plans'}
           className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -247,13 +248,13 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
           </Card>
         </Link>
         <Link
-          to={modality === 'pilates' ? '/admin/pilates/schedule' : modality === 'karate' ? '/admin/karate' : '/admin/schedule'}
+          to={modality === 'pilates' ? '/admin/pilates/schedule' : modality === 'karate' ? '/admin/karate' : modality === 'kick' ? '/admin/kickbox/attendance' : '/admin/schedule'}
           className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <Card className="hover:shadow-md transition-shadow cursor-pointer">
             <CardHeader
-              title={modality === 'karate' ? 'Fazer Chamada' : 'Ver Agenda'}
-              subtitle={modality === 'karate' ? 'Presença e frequência dos alunos' : 'Agendamentos da semana'}
+              title={modality === 'karate' || modality === 'kick' ? 'Fazer Chamada' : 'Ver Agenda'}
+              subtitle={modality === 'karate' || modality === 'kick' ? 'Presença e frequência dos alunos' : 'Agendamentos da semana'}
             />
             <div className="flex items-center justify-center h-12 text-amber-600">
               <Calendar className="h-8 w-8" />
@@ -270,7 +271,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
             ? `${stats.totalClassesHeld} ${stats.totalClassesHeld === 1 ? 'aula já realizada' : 'aulas já realizadas'}`
             : undefined}
           action={
-            <a href={modality ? `/admin/${modality}/schedule` : '/admin/schedule'} className="text-sm text-primary-600 hover:underline">
+            <a href={modality === 'kick' ? '/admin/kickbox/attendance' : modality === 'karate' ? '/admin/karate' : modality ? `/admin/${modality}/schedule` : '/admin/schedule'} className="text-sm text-primary-600 hover:underline">
               Ver todas →
             </a>
           }
@@ -302,7 +303,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
         <CardHeader
           title={modalityLabel ? `Últimos Pagamentos · ${modalityLabel}` : 'Últimos Pagamentos'}
           action={
-            <a href={modality ? `/admin/${modality}/finance` : '/admin/payments'} className="text-sm text-primary-600 hover:underline">
+            <a href={modalityRoute ? `/admin/${modalityRoute}/finance` : '/admin/payments'} className="text-sm text-primary-600 hover:underline">
               Ver todos →
             </a>
           }

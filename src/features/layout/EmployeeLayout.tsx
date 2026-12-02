@@ -22,7 +22,7 @@ export function EmployeeLayout() {
   const controlItem = modality === 'karate'
     ? { path: '/employee/karate', label: 'Chamada Karatê', icon: ClipboardList }
     : modality === 'kick'
-      ? { path: '/employee/kick', label: 'Controle Kickbox', icon: ClipboardList }
+      ? { path: '/employee/kick', label: 'Chamada Kickbox', icon: ClipboardList }
       : { path: '/employee/pilates', label: 'Controle Pilates', icon: ClipboardList };
   const navItems = [
     ...(modality === 'karate' ? [] : [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar }]),

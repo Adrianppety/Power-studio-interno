@@ -148,7 +148,7 @@ export function AdminStudents({ modality }: { modality?: Modality }) {
         queryClient.invalidateQueries({ queryKey: ['employee-students'] }),
         queryClient.invalidateQueries({ queryKey: ['employee-student-modalities'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-schedule'] }),
-        queryClient.invalidateQueries({ queryKey: ['karate-attendance'] }),
+        queryClient.invalidateQueries({ queryKey: ['modality-attendance'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
       ]);

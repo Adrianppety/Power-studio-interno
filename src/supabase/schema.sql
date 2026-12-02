@@ -1,4 +1,4 @@
--- Schema do banco de dados para o Studio (Pilates, Fisio, Karatê, Kick)
+-- Schema do banco de dados para o Studio (Pilates, Fisio, Karatê, Kickbox)
 -- Execute este SQL no Editor SQL do Supabase Dashboard
 
 -- Extensões necessárias

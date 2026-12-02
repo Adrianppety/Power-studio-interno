@@ -82,7 +82,7 @@ export function LoginPage() {
               <Shield className="h-8 w-8" />
             </div>
             <h1 className="text-2xl font-bold text-surface-900">Studio Manager</h1>
-            <p className="text-surface-500 mt-1">Pilates • Fisio • Karatê • Kick</p>
+            <p className="text-surface-500 mt-1">Pilates • Fisio • Karatê • Kickbox</p>
           </div>
 
           {error && (

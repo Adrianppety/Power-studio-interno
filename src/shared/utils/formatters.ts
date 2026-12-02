@@ -77,7 +77,7 @@ export function getModalityLabel(modality: string): string {
     pilates: 'Pilates',
     fisio: 'Fisio',
     karate: 'Karatê',
-    kick: 'Kick',
+    kick: 'Kickbox',
   };
   return labels[modality] || modality;
 }

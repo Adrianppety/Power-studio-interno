@@ -22,8 +22,15 @@ function getLocalDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function KarateAttendance({ accountId }: { accountId?: string }) {
+export function KarateAttendance({
+  accountId,
+  modality = 'karate',
+}: {
+  accountId?: string;
+  modality?: 'karate' | 'kick';
+}) {
   const queryClient = useQueryClient();
+  const modalityLabel = modality === 'kick' ? 'Kickbox' : 'Karatê';
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString(new Date()));
   const [selectedAccountId, setSelectedAccountId] = useState(accountId ?? '');
   const [startTime, setStartTime] = useState('18:00');
@@ -31,18 +38,18 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
   const [error, setError] = useState('');
 
   const dataQuery = useQuery<AttendanceData>({
-    queryKey: ['karate-attendance', selectedDate, accountId, selectedAccountId],
+    queryKey: ['modality-attendance', modality, selectedDate, accountId, selectedAccountId],
     queryFn: async () => {
       const scopeAccountId = accountId ?? selectedAccountId;
 
       const [accountsResult, studentsResult, enrollmentsResult, dayClassesResult, allClassesResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('role', 'employee').eq('modality', 'karate'),
+        supabase.from('accounts').select('*').eq('role', 'employee').eq('modality', modality),
         supabase.from('students').select('*').order('name'),
-        supabase.from('student_modalities').select('*').eq('modality', 'karate'),
+        supabase.from('student_modalities').select('*').eq('modality', modality),
         scopeAccountId
-          ? supabase.from('classes').select('*').eq('modality', 'karate').eq('account_id', scopeAccountId).eq('date', selectedDate).order('start_time')
-          : supabase.from('classes').select('*').eq('modality', 'karate').eq('date', selectedDate).order('start_time'),
-        supabase.from('classes').select('*').eq('modality', 'karate').order('date'),
+          ? supabase.from('classes').select('*').eq('modality', modality).eq('account_id', scopeAccountId).eq('date', selectedDate).order('start_time')
+          : supabase.from('classes').select('*').eq('modality', modality).eq('date', selectedDate).order('start_time'),
+        supabase.from('classes').select('*').eq('modality', modality).order('date'),
       ]);
 
       if (accountsResult.error) throw accountsResult.error;
@@ -90,7 +97,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
 
   const invalidate = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['karate-attendance'] }),
+      queryClient.invalidateQueries({ queryKey: ['modality-attendance', modality] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] }),
       queryClient.invalidateQueries({ queryKey: ['student-detail'] }),
     ]);
@@ -110,12 +117,12 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
           enrollment.student_id === student.id && enrollment.status === 'active'
         ))
       ));
-      if (activeStudents.length === 0) throw new Error('Não há alunos ativos em Karatê para esta aula.');
+      if (activeStudents.length === 0) throw new Error(`Não há alunos ativos em ${modalityLabel} para esta aula.`);
 
       const conflict = await supabase
         .from('classes')
         .select('student_id')
-        .eq('modality', 'karate')
+        .eq('modality', modality)
         .eq('date', selectedDate)
         .in('student_id', activeStudents.map((student) => student.id));
       if (conflict.error) throw conflict.error;
@@ -132,7 +139,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
         studentsToRegister.map((student) => ({
           account_id: targetAccountId,
           student_id: student.id,
-          modality: 'karate',
+          modality,
           plan_id: null,
           date: selectedDate,
           start_time: startTime,
@@ -162,7 +169,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
           .from('classes')
           .select('id')
           .eq('student_id', studentId)
-          .eq('modality', 'karate')
+          .eq('modality', modality)
           .eq('date', selectedDate)
           .maybeSingle();
         if (existingClass.error) throw existingClass.error;
@@ -175,7 +182,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
             .insert({
               account_id: targetAccountId,
               student_id: studentId,
-              modality: 'karate',
+              modality,
               plan_id: null,
               date: selectedDate,
               start_time: startTime,
@@ -247,7 +254,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader title="Fazer chamada" subtitle="Registre a presença ou ausência de cada aula do dia" />
+        <CardHeader title={`Fazer chamada · ${modalityLabel}`} subtitle="Registre a presença ou ausência de cada aula do dia" />
         <div className="space-y-4 p-4 pt-0">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="block text-sm font-medium text-surface-700">
@@ -306,7 +313,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
           ) : availableStudents.length === 0 ? (
             <div className="py-8 text-center text-surface-500">
               <ClipboardList className="mx-auto mb-3 h-10 w-10 text-surface-300" />
-              Nenhum aluno ativo em Karatê.
+              Nenhum aluno ativo em {modalityLabel}.
             </div>
           ) : (
             <div className="space-y-2">
@@ -351,10 +358,10 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
       </Card>
 
       <Card>
-        <CardHeader title="Ranking de frequência" subtitle="Alunos com mais aulas realizadas aparecem primeiro" />
+        <CardHeader title={`Ranking de frequência · ${modalityLabel}`} subtitle="Alunos com mais aulas realizadas aparecem primeiro" />
         <div className="overflow-x-auto p-4 pt-0">
           {availableStudents.length === 0 ? (
-            <p className="py-6 text-center text-sm text-surface-500">Nenhum aluno ativo em Karatê.</p>
+            <p className="py-6 text-center text-sm text-surface-500">Nenhum aluno ativo em {modalityLabel}.</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
@@ -379,7 +386,7 @@ export function KarateAttendance({ accountId }: { accountId?: string }) {
                   .map(({ student, count }, index) => (
                     <tr key={student.id} className="border-b border-surface-100">
                       <td className="py-3 text-center">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-800">
+                        <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-bold ${modality === 'kick' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800'}`}>
                           {index + 1}º
                         </span>
                       </td>

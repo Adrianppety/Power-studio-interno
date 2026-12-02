@@ -5,7 +5,7 @@ import { getModalityLabel } from '../../shared/utils/formatters';
 import { supabase } from '../../supabase/client';
 import type { Account, Class, ClassRecord, StudentModality } from '../../supabase/types';
 
-type DashboardModality = 'pilates' | 'karate';
+type DashboardModality = 'pilates' | 'karate' | 'kick';
 
 interface MonthBucket {
   key: string;
@@ -28,10 +28,16 @@ interface DashboardTrendsData {
   employees: EmployeeTrend[];
 }
 
-const employeeColors = [
+const defaultEmployeeColors = [
   { bar: 'bg-teal-500', legend: 'bg-teal-500' },
   { bar: 'bg-orange-500', legend: 'bg-orange-500' },
   { bar: 'bg-violet-500', legend: 'bg-violet-500' },
+];
+
+const kickEmployeeColors = [
+  { bar: 'bg-red-500', legend: 'bg-red-500' },
+  { bar: 'bg-rose-500', legend: 'bg-rose-500' },
+  { bar: 'bg-orange-500', legend: 'bg-orange-500' },
 ];
 
 function formatLocalDate(date: Date): string {
@@ -62,6 +68,7 @@ function getLastSixMonths(): MonthBucket[] {
 
 export function DashboardTrends({ modality }: { modality?: DashboardModality }) {
   const months = useMemo(() => getLastSixMonths(), []);
+  const employeeColors = modality === 'kick' ? kickEmployeeColors : defaultEmployeeColors;
   const { data, isLoading, isError, error } = useQuery<DashboardTrendsData>({
     queryKey: ['dashboard-trends', modality ?? 'all', months[0].key, months[months.length - 1].key],
     queryFn: async () => {
@@ -207,6 +214,8 @@ export function DashboardTrends({ modality }: { modality?: DashboardModality }) 
                 ? 'bg-teal-500'
                 : modality === 'karate'
                   ? 'bg-orange-500'
+                  : modality === 'kick'
+                    ? 'bg-red-500'
                   : 'bg-primary-600';
               return (
                 <div key={month.key} className="flex h-full min-w-0 flex-col items-center justify-end gap-2">

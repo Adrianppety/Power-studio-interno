@@ -2,7 +2,7 @@
 // Se VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY não estiverem definidos, usa localClient.ts
 
 import { createClient } from '@supabase/supabase-js';
-import { localSupabase, seedIfEmpty, seedNovember2026Simulation } from './localClient';
+import { localSupabase, seedIfEmpty } from './localClient';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -12,7 +12,6 @@ const USE_LOCAL = !supabaseUrl || !supabaseAnonKey;
 if (USE_LOCAL) {
   console.log('🔧 Modo OFFLINE ativado — usando localStorage (localClient.ts)');
   seedIfEmpty(); // Garante seed inicial
-  if (import.meta.env.DEV) seedNovember2026Simulation();
 } else {
   console.log('☁️ Modo ONLINE — conectando ao Supabase');
 }

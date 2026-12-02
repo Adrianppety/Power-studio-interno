@@ -4,7 +4,6 @@ import { Badge, Button } from '../../shared/components';
 import {
   LayoutDashboard,
   ClipboardList,
-  BarChart3,
   LogOut,
   Menu,
   X,
@@ -20,9 +19,7 @@ import { cn } from '../../shared/utils/formatters';
 
 const navItems = [
   { path: '/admin/dashboard', label: 'Visão Geral', icon: LayoutDashboard },
-  { path: '/admin/schedule', label: 'Agenda Geral', icon: Calendar },
   { path: '/admin/accounts', label: 'Contas', icon: Shield },
-  { path: '/admin/vacancies', label: 'Vagas', icon: BarChart3 },
 ];
 
 const modalitySections = [
@@ -61,6 +58,24 @@ const modalitySections = [
       { path: '/admin/karate/prices', label: 'Valores', icon: DollarSign },
     ],
   },
+  {
+    id: 'kickbox',
+    label: 'Kickbox',
+    path: '/admin/kickbox',
+    color: {
+      active: 'bg-red-50 text-red-800',
+      selected: 'bg-red-100 text-red-900',
+      hover: 'hover:bg-red-50 hover:text-red-800',
+      dot: 'bg-red-500',
+    },
+    children: [
+      { path: '/admin/kickbox/overview', label: 'Visão Geral', icon: LayoutDashboard },
+      { path: '/admin/kickbox/students', label: 'Alunos', icon: Users },
+      { path: '/admin/kickbox/attendance', label: 'Chamada', icon: ClipboardList },
+      { path: '/admin/kickbox/finance', label: 'Financeiro', icon: CreditCard },
+      { path: '/admin/kickbox/prices', label: 'Valores', icon: DollarSign },
+    ],
+  },
 ] as const;
 
 export function AdminLayout() {
@@ -71,6 +86,7 @@ export function AdminLayout() {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     pilates: location.pathname.startsWith('/admin/pilates'),
     karate: location.pathname.startsWith('/admin/karate'),
+    kickbox: location.pathname.startsWith('/admin/kickbox'),
   });
 
   useEffect(() => {
@@ -251,6 +267,7 @@ export function AdminLayout() {
             'sticky top-0 z-30 bg-white border-b border-surface-200',
             activeSection?.id === 'pilates' && 'border-t-4 border-t-teal-500',
             activeSection?.id === 'karate' && 'border-t-4 border-t-orange-500',
+            activeSection?.id === 'kickbox' && 'border-t-4 border-t-red-500',
           )}
         >
           <div className="flex items-center justify-between h-16 px-4 lg:px-6">
@@ -271,7 +288,9 @@ export function AdminLayout() {
                       'rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide',
                       activeSection.id === 'pilates'
                         ? 'bg-teal-100 text-teal-800'
-                        : 'bg-orange-100 text-orange-800',
+                        : activeSection.id === 'karate'
+                          ? 'bg-orange-100 text-orange-800'
+                          : 'bg-red-100 text-red-800',
                     )}
                     aria-label={`Área ${activeSection.label}`}
                   >
