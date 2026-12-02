@@ -4,6 +4,7 @@ import { Card, CardHeader, Badge, Table, SkeletonCard } from '../../shared/compo
 import { formatBRL, formatDateBR, getModalityLabel, getModalityColor, cn } from '../../shared/utils/formatters';
 import { supabase } from '../../supabase/client';
 import { Users, Calendar, CreditCard, Shield } from 'lucide-react';
+import { DashboardTrends } from './DashboardTrends';
 
 interface DashboardStats {
   totalStudents: number;
@@ -207,6 +208,8 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' }
           </Card>
         ))}
       </div>
+
+      <DashboardTrends modality={modality} />
 
       {/* Ações rápidas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

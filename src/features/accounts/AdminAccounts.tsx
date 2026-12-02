@@ -21,7 +21,6 @@ interface EmployeePatientSummary {
 
 interface AccountFormData {
   name: string;
-  commission_pct: number;
   modality: EmployeeModality | '';
 }
 
@@ -38,6 +37,8 @@ interface AccountRow {
   created_at: string;
   updated_at: string;
 }
+
+const COMMISSION_PCT = 50;
 
 function getCurrentMonth(): string {
   const now = new Date();
@@ -61,7 +62,7 @@ export function AdminAccounts() {
   const [showModal, setShowModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
-  const [formData, setFormData] = useState<AccountFormData>({ name: '', commission_pct: 0, modality: '' });
+  const [formData, setFormData] = useState<AccountFormData>({ name: '', modality: '' });
   const [formError, setFormError] = useState('');
 
   // Buscar contas
@@ -195,7 +196,7 @@ export function AdminAccounts() {
           name: data.name.trim(),
           role: 'employee',
           modality: data.modality,
-          commission_pct: data.commission_pct,
+          commission_pct: COMMISSION_PCT,
         })
         .select()
         .single();
@@ -256,14 +257,14 @@ export function AdminAccounts() {
 
   const openCreateModal = () => {
     setEditingAccount(null);
-    setFormData({ name: '', commission_pct: 0, modality: '' });
+    setFormData({ name: '', modality: '' });
     setFormError('');
     setShowModal(true);
   };
 
   const openEditModal = (acc: AccountRow) => {
     setEditingAccount(acc);
-    setFormData({ name: acc.name, commission_pct: acc.commission_pct, modality: acc.modality ?? '' });
+    setFormData({ name: acc.name, modality: acc.modality ?? '' });
     setFormError('');
     setShowModal(true);
   };
@@ -271,7 +272,7 @@ export function AdminAccounts() {
   const closeModal = () => {
     setShowModal(false);
     setEditingAccount(null);
-    setFormData({ name: '', commission_pct: 0, modality: '' });
+    setFormData({ name: '', modality: '' });
     setFormError('');
   };
 
@@ -384,7 +385,7 @@ export function AdminAccounts() {
                 )
               )},
               { key: 'commission_pct', header: 'Comissão', render: (row) => (
-                <span className="font-mono tabular-nums">{row.commission_pct}%</span>
+                <span className="font-mono tabular-nums">{row.role === 'employee' ? `${COMMISSION_PCT}%` : '—'}</span>
               )},
               { key: 'created_at', header: 'Criado em', render: (row) => (
                 new Date(row.created_at).toLocaleDateString('pt-BR')
@@ -462,16 +463,9 @@ export function AdminAccounts() {
               <option value="kick">Kickbox</option>
             </select>
           </div>
-          <Input
-            label="Comissão (%)"
-            type="number"
-            min="0"
-            max="100"
-            step="0.1"
-            value={formData.commission_pct}
-            onChange={(e) => setFormData({ ...formData, commission_pct: parseFloat(e.target.value) || 0 })}
-            placeholder="Ex: 30"
-          />
+          <p className="rounded-lg bg-surface-50 p-3 text-sm text-surface-600">
+            Comissão fixa: {COMMISSION_PCT}% do valor mensal da aluna atendida.
+          </p>
           <p className="text-xs text-surface-500">
             Senha padrão para todas as contas: <code className="bg-surface-100 px-1 rounded">{TEST_PASSWORD}</code>
           </p>

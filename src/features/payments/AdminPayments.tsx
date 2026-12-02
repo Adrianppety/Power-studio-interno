@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Percent } from 'lucide-react';
+import { ChevronDown, CreditCard, Percent } from 'lucide-react';
 import type { Account, Class, ClassRecord, Modality, MonthlyCharge, Payment, PaymentMethod, Plan, Student, StudentModality } from '../../supabase/types';
 import { supabase } from '../../supabase/client';
-import { Badge, Button, Card, CardHeader, Modal, Table } from '../../shared/components';
+import { Badge, Button, Card, CardHeader, Modal } from '../../shared/components';
 import { MODALIDADES, PILATES_SINGLE_CLASS_PRICE_CENTS } from '../../shared/constants';
 import { formatBRL, formatDateBR } from '../../shared/utils/formatters';
 
 type PaymentMode = 'monthly' | 'session';
 type StatusFilter = 'all' | 'pending' | 'partial' | 'paid';
+const COMMISSION_PCT = 50;
 
 interface FinanceData {
   students: Student[];
@@ -103,6 +104,8 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<'all' | 'unassigned' | string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
+  const [expandedChargeId, setExpandedChargeId] = useState<string | null>(null);
   const [selectedCharge, setSelectedCharge] = useState<PaymentCharge | null>(null);
   const [paymentAccountId, setPaymentAccountId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -395,6 +398,19 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
       && matchesStatus
       && matchesSearch;
   }), [charges, matchesSelectedEmployee, matchesSelectedModality, search, statusFilter]);
+  const studentCharges = useMemo(() => {
+    const groups = new Map<string, PaymentCharge[]>();
+    for (const charge of visibleCharges) {
+      const studentGroup = groups.get(charge.studentId) ?? [];
+      studentGroup.push(charge);
+      groups.set(charge.studentId, studentGroup);
+    }
+    return [...groups.entries()].map(([studentId, studentItems]) => ({
+      studentId,
+      studentName: studentItems[0].studentName,
+      charges: studentItems,
+    }));
+  }, [visibleCharges]);
 
   const receivedCents = visibleCharges.reduce(
     (total, charge) => total + charge.totalPaidCents,
@@ -447,6 +463,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
     const monthlyPayments = charges.filter((charge) => (
       charge.mode === 'monthly'
       && charge.totalPaidCents > 0
+      && charge.amountDueCents !== null
       && matchesSelectedModality(charge)
     ));
     const details: CommissionDetail[] = [];
@@ -469,29 +486,32 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
         attendedByEmployee.set(scheduledClass.account_id, sessions);
       }
 
-      for (const [employeeId, sessions] of attendedByEmployee) {
-        const employee = employeesById.get(employeeId);
-        if (!employee) continue;
+      const responsibleEmployee = [...attendedByEmployee.entries()]
+        .sort((left, right) => (
+          right[1].length - left[1].length
+          || (employeesById.get(left[0])?.name ?? '').localeCompare(employeesById.get(right[0])?.name ?? '')
+        ))[0];
+      if (!responsibleEmployee) continue;
 
-        const attendedClasses = sessions.length;
-        const paymentAmount = charge.totalPaidCents;
-        const commissionCents = Math.round(
-          paymentAmount
-          * (employee.commission_pct / 100),
-        );
-        details.push({
-          studentId: charge.studentId,
-          studentName: charge.studentName,
-          modality: charge.modality,
-          planName: charge.planName,
-          employeeId,
-          employeeName: employee.name,
-          commissionPct: employee.commission_pct,
-          attendedClasses,
-          monthlyAmountCents: paymentAmount,
-          commissionCents,
-        });
-      }
+      const [employeeId, sessions] = responsibleEmployee;
+      const employee = employeesById.get(employeeId);
+      if (!employee) continue;
+
+      const monthlyAmountCents = charge.amountDueCents;
+      if (monthlyAmountCents === null) continue;
+      const commissionCents = Math.round(monthlyAmountCents * (COMMISSION_PCT / 100));
+      details.push({
+        studentId: charge.studentId,
+        studentName: charge.studentName,
+        modality: charge.modality,
+        planName: charge.planName,
+        employeeId,
+        employeeName: employee.name,
+        commissionPct: COMMISSION_PCT,
+        attendedClasses: sessions.length,
+        monthlyAmountCents,
+        commissionCents,
+      });
     }
 
     return details;
@@ -505,13 +525,18 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
     0,
   );
   const employeeCommissionSummaries: EmployeeCommissionSummary[] = (data?.accounts ?? [])
-    .filter((account) => account.role === 'employee')
+    .filter((account) => (
+      account.role === 'employee'
+      && (modality
+        ? account.modality === modality
+        : selectedModality === 'all' || account.modality === selectedModality)
+    ))
     .map((employee) => {
       const employeeDetails = commissionDetails.filter((detail) => detail.employeeId === employee.id);
       return {
         id: employee.id,
         name: employee.name,
-        commissionPct: employee.commission_pct,
+        commissionPct: COMMISSION_PCT,
         studentCount: new Set(employeeDetails.map((detail) => detail.studentId)).size,
         attendedClasses: employeeDetails.reduce((total, detail) => total + detail.attendedClasses, 0),
         commissionCents: employeeDetails.reduce((total, detail) => total + detail.commissionCents, 0),
@@ -746,91 +771,143 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
             Não foi possível carregar os pagamentos: {(error as Error).message}
           </p>
         ) : (
-          <Table
-            columns={[
-              { key: 'student', header: 'Aluno', render: (row: PaymentCharge) => row.studentName },
-              {
-                key: 'employee',
-                header: 'Funcionário',
-                render: (row: PaymentCharge) => data?.accounts.find((account) => account.id === row.accountId)?.name ?? 'Não vinculado',
-              },
-              {
-                key: 'modality',
-                header: 'Modalidade',
-                render: (row: PaymentCharge) => MODALIDADES.find((item) => item.id === row.modality)?.label ?? row.modality,
-              },
-              { key: 'description', header: 'Cobrança', render: (row: PaymentCharge) => row.description },
-              { key: 'plan', header: 'Plano', render: (row: PaymentCharge) => row.planName },
-              {
-                key: 'amountDue',
-                header: 'Devido',
-                render: (row: PaymentCharge) => {
-                  return row.amountDueCents === null ? 'Valor não definido' : formatBRL(row.amountDueCents);
-                },
-              },
-              {
-                key: 'paid',
-                header: 'Pago',
-                render: (row: PaymentCharge) => formatBRL(row.totalPaidCents),
-              },
-              {
-                key: 'balance',
-                header: 'Restante',
-                render: (row: PaymentCharge) => row.balanceCents === null
-                  ? '—'
-                  : <span className={row.balanceCents > 0 ? 'font-semibold text-amber-700' : 'font-semibold text-green-700'}>
-                    {formatBRL(row.balanceCents)}
-                  </span>,
-              },
-              {
-                key: 'status',
-                header: 'Situação',
-                render: (row: PaymentCharge) => {
-                  if (row.balanceCents === null || (row.balanceCents > 0 && row.totalPaidCents === 0)) {
-                    return <Badge variant="warning">Pendente</Badge>;
-                  }
-                  if (row.balanceCents > 0) return <Badge variant="info">Parcial</Badge>;
-                  return <Badge variant="success">Pago</Badge>;
-                },
-              },
-              {
-                key: 'history',
-                header: 'Histórico',
-                render: (row: PaymentCharge) => row.payments.length === 0
-                  ? '—'
-                  : (
-                    <details className="max-w-56">
-                      <summary className="cursor-pointer text-sm font-medium text-primary-700">
-                        {row.payments.length} {row.payments.length === 1 ? 'pagamento' : 'pagamentos'}
-                      </summary>
-                      <ul className="mt-2 space-y-1 text-xs text-surface-600">
-                        {row.payments.map((payment) => (
-                          <li key={payment.id}>
-                            {formatDateBR(payment.date)} · {formatBRL(payment.amount_cents)} · {paymentMethodLabels[payment.payment_method ?? 'other']}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ),
-              },
-              {
-                key: 'action',
-                header: 'Ação',
-                render: (row: PaymentCharge) => row.balanceCents === null || row.balanceCents <= 0
-                  ? '—'
-                  : (
-                    <Button size="sm" onClick={() => openPaymentModal(row)}>
-                      Receber
-                    </Button>
-                  ),
-              },
-            ]}
-            data={visibleCharges}
-            keyExtractor={(row) => row.id}
-            emptyMessage={charges.length === 0
-              ? 'Nenhuma mensalidade ou sessão para controlar neste mês.'
-              : 'Nenhum pagamento corresponde aos filtros.'}
-          />
+          studentCharges.length === 0 ? (
+            <p className="py-8 text-center text-sm text-surface-500">
+              {charges.length === 0
+                ? 'Nenhuma mensalidade ou sessão para controlar neste mês.'
+                : 'Nenhum pagamento corresponde aos filtros.'}
+            </p>
+          ) : (
+            <div className="divide-y divide-surface-200 overflow-hidden rounded-lg border border-surface-200">
+              {studentCharges.map((studentGroup) => {
+                const expanded = expandedStudentId === studentGroup.studentId;
+                const detailsId = `student-finance-${studentGroup.studentId}`;
+                const received = studentGroup.charges.reduce((total, charge) => total + charge.totalPaidCents, 0);
+                const remaining = studentGroup.charges.reduce((total, charge) => total + (charge.balanceCents ?? 0), 0);
+
+                return (
+                  <section key={studentGroup.studentId} className="bg-white">
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={detailsId}
+                      onClick={() => {
+                        setExpandedStudentId(expanded ? null : studentGroup.studentId);
+                        setExpandedChargeId(null);
+                      }}
+                      className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 sm:px-5"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700">
+                          {studentGroup.studentName.trim().charAt(0).toLocaleUpperCase('pt-BR')}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-surface-900">{studentGroup.studentName}</span>
+                          <span className="mt-0.5 block text-xs text-surface-500">
+                            {studentGroup.charges.length} {studentGroup.charges.length === 1 ? 'cobrança' : 'cobranças'} neste mês
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-3">
+                        <span className="hidden text-right sm:block">
+                          <span className="block text-xs text-surface-500">Recebido · Em aberto</span>
+                          <span className="mt-0.5 block text-sm font-semibold text-surface-800">
+                            {formatBRL(received)} · <span className={remaining > 0 ? 'text-amber-700' : 'text-green-700'}>{formatBRL(remaining)}</span>
+                          </span>
+                        </span>
+                        <ChevronDown
+                          className={`h-5 w-5 text-surface-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div id={detailsId} className="space-y-3 border-t border-surface-100 bg-surface-50 p-3 sm:p-4">
+                        {studentGroup.charges.map((charge) => {
+                          const chargeExpanded = expandedChargeId === charge.id;
+                          const chargeDetailsId = `charge-details-${charge.id}`;
+                          const chargeStatus = charge.balanceCents === null || (charge.balanceCents > 0 && charge.totalPaidCents === 0)
+                            ? 'Pendente'
+                            : charge.balanceCents > 0 ? 'Parcial' : 'Pago';
+                          const statusVariant = chargeStatus === 'Pago' ? 'success' : chargeStatus === 'Parcial' ? 'info' : 'warning';
+                          const employeeName = data?.accounts.find((account) => account.id === charge.accountId)?.name ?? 'Não vinculado';
+                          const modalityName = MODALIDADES.find((item) => item.id === charge.modality)?.label ?? charge.modality;
+
+                          return (
+                            <article key={charge.id} className="overflow-hidden rounded-lg border border-surface-200 bg-white">
+                              <button
+                                type="button"
+                                aria-expanded={chargeExpanded}
+                                aria-controls={chargeDetailsId}
+                                onClick={() => setExpandedChargeId(chargeExpanded ? null : charge.id)}
+                                className="flex w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block font-semibold text-surface-900">{charge.description}</span>
+                                  <span className="mt-1 block text-sm text-surface-500">
+                                    {charge.planName} · {modalityName} · {employeeName}
+                                  </span>
+                                </span>
+                                <span className="flex shrink-0 items-center gap-2">
+                                  <Badge variant={statusVariant}>{chargeStatus}</Badge>
+                                  <ChevronDown
+                                    className={`h-5 w-5 text-surface-400 transition-transform ${chargeExpanded ? 'rotate-180' : ''}`}
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                              </button>
+                              {chargeExpanded && (
+                                <div id={chargeDetailsId} className="border-t border-surface-100 p-4">
+                                  <dl className="grid grid-cols-2 gap-3 rounded-lg bg-surface-50 p-3 text-sm sm:grid-cols-3">
+                                    <div>
+                                      <dt className="text-xs text-surface-500">Devido</dt>
+                                      <dd className="mt-0.5 font-medium text-surface-900">
+                                        {charge.amountDueCents === null ? 'Valor não definido' : formatBRL(charge.amountDueCents)}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-surface-500">Pago</dt>
+                                      <dd className="mt-0.5 font-medium text-green-700">{formatBRL(charge.totalPaidCents)}</dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-surface-500">Restante</dt>
+                                      <dd className={`mt-0.5 font-semibold ${charge.balanceCents !== null && charge.balanceCents > 0 ? 'text-amber-700' : 'text-surface-900'}`}>
+                                        {charge.balanceCents === null ? '—' : formatBRL(charge.balanceCents)}
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                  {charge.payments.length > 0 && (
+                                    <div className="mt-3">
+                                      <p className="text-xs font-medium text-surface-600">Pagamentos recebidos</p>
+                                      <ul className="mt-1 space-y-1 text-sm text-surface-600">
+                                        {charge.payments.map((payment) => (
+                                          <li key={payment.id} className="flex flex-wrap justify-between gap-x-3">
+                                            <span>{formatDateBR(payment.date)} · {paymentMethodLabels[payment.payment_method ?? 'other']}</span>
+                                            <span className="font-medium text-surface-800">{formatBRL(payment.amount_cents)}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  {charge.balanceCents !== null && charge.balanceCents > 0 && (
+                                    <div className="mt-4 flex justify-end">
+                                      <Button size="sm" onClick={() => openPaymentModal(charge)}>
+                                        Receber pagamento
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )
         )}
       </Card>
 
@@ -842,7 +919,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
       >
         <div className="space-y-5">
           <p className="text-sm text-surface-600">
-            A comissão aplica o percentual da funcionária ao valor pago do plano mensal de cada aluna com pelo menos uma aula concluída no mês. Aulas avulsas, sessões de Fisio e aulas canceladas ficam fora do cálculo.
+            A comissão é 50% do valor mensal de cada aluna com pagamento registrado e aula concluída no mês. Se mais de uma professora atender a aluna, o valor integral fica com quem deu mais aulas concluídas. O total não muda quando o repasse é semanal. Aulas avulsas, sessões de Fisio e aulas canceladas ficam fora do cálculo.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Card>
@@ -913,7 +990,7 @@ export function AdminPayments({ modality }: { modality?: Modality }) {
                                   </span>
                                 </span>
                                 <span className="text-xs text-surface-600">
-                                  {formatBRL(detail.monthlyAmountCents)} pagos × {detail.commissionPct}% · {detail.attendedClasses} aula(s) atendida(s)
+                                  Mensalidade de {formatBRL(detail.monthlyAmountCents)} × {detail.commissionPct}% · {detail.attendedClasses} aula(s) atendida(s)
                                 </span>
                                 <span className="font-semibold text-surface-900">
                                   {formatBRL(detail.commissionCents)}
