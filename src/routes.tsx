@@ -14,6 +14,7 @@ import { EmployeeStudents } from './features/students/EmployeeStudents';
 import { EmployeePilates } from './features/pilates/EmployeePilates';
 import { EmployeeKarate } from './features/karate/EmployeeKarate';
 import { AdminKarate } from './features/karate/AdminKarate';
+import { EmployeeOverview } from './features/dashboard/EmployeeOverview';
 
 // Rotas protegidas - verificação de role será feita no layout
 export const router = createBrowserRouter([
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
   {
     element: <EmployeeLayout />,
     children: [
+      { path: 'employee/overview', element: <EmployeeOverview /> },
       { path: 'employee/schedule', element: <EmployeeSchedule /> },
       { path: 'employee/students', element: <EmployeeStudents /> },
       { path: 'employee/pilates', element: <EmployeePilates /> },

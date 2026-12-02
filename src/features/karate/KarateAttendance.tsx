@@ -25,9 +25,11 @@ function getLocalDateString(date: Date): string {
 export function KarateAttendance({
   accountId,
   modality = 'karate',
+  showRanking = true,
 }: {
   accountId?: string;
   modality?: 'karate' | 'kick';
+  showRanking?: boolean;
 }) {
   const queryClient = useQueryClient();
   const modalityLabel = modality === 'kick' ? 'Kickbox' : 'Karatê';
@@ -348,7 +350,7 @@ export function KarateAttendance({
         </div>
       </Card>
 
-      <Card>
+      {showRanking && <Card>
         <CardHeader title={`Ranking de frequência · ${modalityLabel}`} subtitle="Alunos com mais aulas realizadas aparecem primeiro" />
         <div className="overflow-x-auto p-4 pt-0">
           {availableStudents.length === 0 ? (
@@ -390,7 +392,7 @@ export function KarateAttendance({
             </table>
           )}
         </div>
-      </Card>
+      </Card>}
     </div>
   );
 }

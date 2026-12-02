@@ -29,6 +29,7 @@ interface DashboardStats {
     modality: string;
     account?: { name: string } | null;
   }>;
+  ranking: Array<{ studentId: string; name: string; present: number; total: number }>;
 }
 
 export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' | 'kick' }) {
@@ -46,12 +47,13 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
       ].join('-');
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
 
-      const [studentsResult, modalitiesResult, accountsResult, classesResult, paymentsResult] = await Promise.all([
+      const [studentsResult, modalitiesResult, accountsResult, classesResult, paymentsResult, recordsResult] = await Promise.all([
         supabase.from('students').select('*'),
         supabase.from('student_modalities').select('*'),
         supabase.from('accounts').select('*'),
         supabase.from('classes').select('*'),
         supabase.from('payments').select('*'),
+        supabase.from('class_records').select('class_id,attendance'),
       ]);
 
       if (studentsResult.error) throw studentsResult.error;
@@ -59,6 +61,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
       if (accountsResult.error) throw accountsResult.error;
       if (classesResult.error) throw classesResult.error;
       if (paymentsResult.error) throw paymentsResult.error;
+      if (recordsResult.error) throw recordsResult.error;
 
       const allStudents = (studentsResult.data ?? []) as Array<{ id: string; name: string }>;
       const allModalities = (modalitiesResult.data ?? []) as Array<{ student_id: string; modality: string }>;
@@ -71,6 +74,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
         student_id: string;
         account_id: string;
       }>;
+      const allRecords = (recordsResult.data ?? []) as Array<{ class_id: string; attendance: 'present' | 'absent' | null }>;
       const allPayments = (paymentsResult.data ?? []) as Array<{
         id: string;
         date: string;
@@ -121,6 +125,37 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
           account: accountsById.get(row.account_id) ? { name: accountsById.get(row.account_id)! } : null,
         }));
 
+      const ranking = modality === 'karate' || modality === 'kick'
+        ? (() => {
+            const activeStudentIds = new Set(
+              filteredModalities
+                .filter((row) => row.modality === modality)
+                .map((row) => row.student_id)
+                .filter(Boolean),
+            );
+            const classesById = new Map(filteredClasses.map((row) => [row.id, row.student_id]));
+            const counts = new Map<string, { present: number; total: number }>();
+            for (const record of allRecords) {
+              const studentId = classesById.get(record.class_id);
+              if (!studentId || !activeStudentIds.has(studentId)) continue;
+              const current = counts.get(studentId) ?? { present: 0, total: 0 };
+              current.total += 1;
+              if (record.attendance === 'present') current.present += 1;
+              counts.set(studentId, current);
+            }
+            return [...activeStudentIds]
+              .map((studentId) => ({
+                studentId,
+                name: studentsById.get(studentId) ?? 'Aluno',
+                present: counts.get(studentId)?.present ?? 0,
+                total: counts.get(studentId)?.total ?? 0,
+              }))
+              .sort((left, right) => right.present - left.present
+                || right.total - left.total
+                || left.name.localeCompare(right.name, 'pt-BR'));
+          })()
+        : [];
+
       const recentPayments = [...filteredPayments]
         .sort((left, right) => right.date.localeCompare(left.date))
         .slice(0, 10)
@@ -142,6 +177,7 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
         totalPending: monthlyRevenue,
         recentClasses,
         recentPayments,
+        ranking,
       };
     },
   });
@@ -211,6 +247,45 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
       </div>
 
       <DashboardTrends modality={modality} />
+
+      {(modality === 'karate' || modality === 'kick') && (
+        <Card>
+          <CardHeader
+            title={`Ranking de frequência · ${modalityLabel}`}
+            subtitle="Alunos com mais aulas realizadas aparecem primeiro"
+          />
+          <div className="overflow-x-auto p-4 pt-0">
+            {!stats?.ranking.length ? (
+              <p className="py-6 text-center text-sm text-surface-500">Nenhum aluno ativo em {modalityLabel}.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-surface-200 text-left text-surface-600">
+                    <th className="w-14 py-2 text-center">Posição</th>
+                    <th className="py-2">Aluno</th>
+                    <th className="py-2 text-center">Aulas realizadas</th>
+                    <th className="py-2 text-center">Aulas marcadas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.ranking.map((item, index) => (
+                    <tr key={item.studentId} className="border-b border-surface-100">
+                      <td className="py-3 text-center">
+                        <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-bold ${modality === 'kick' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800'}`}>
+                          {index + 1}º
+                        </span>
+                      </td>
+                      <td className="py-3 font-medium text-surface-900">{item.name}</td>
+                      <td className="py-3 text-center font-semibold text-green-700">{item.present}</td>
+                      <td className="py-3 text-center text-surface-700">{item.total}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </Card>
+      )}
 
       {/* Ações rápidas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

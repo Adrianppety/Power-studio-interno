@@ -71,7 +71,6 @@ const modalitySections = [
     children: [
       { path: '/admin/kickbox/overview', label: 'Visão Geral', icon: LayoutDashboard },
       { path: '/admin/kickbox/students', label: 'Alunos', icon: Users },
-      { path: '/admin/kickbox/attendance', label: 'Chamada', icon: ClipboardList },
       { path: '/admin/kickbox/finance', label: 'Financeiro', icon: CreditCard },
       { path: '/admin/kickbox/prices', label: 'Valores', icon: DollarSign },
     ],
@@ -135,7 +134,16 @@ export function AdminLayout() {
         <div className="p-4 border-b border-surface-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div
-              className="h-10 w-10 flex-shrink-0 rounded-xl bg-primary-100 bg-no-repeat"
+              className={cn(
+                'h-10 w-10 flex-shrink-0 rounded-xl bg-no-repeat',
+                activeSection?.id === 'pilates'
+                  ? 'bg-teal-100'
+                  : activeSection?.id === 'karate'
+                    ? 'bg-orange-100'
+                    : activeSection?.id === 'kickbox'
+                      ? 'bg-red-100'
+                      : 'bg-primary-100'
+              )}
               role="img"
               aria-label="Logo PowerStudio"
               style={{

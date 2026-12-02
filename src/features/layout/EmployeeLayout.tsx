@@ -4,6 +4,7 @@ import { Badge, Button } from '../../shared/components';
 import {
   Calendar,
   ClipboardList,
+  LayoutDashboard,
   Users,
   LogOut,
   Menu,
@@ -23,14 +24,38 @@ export function EmployeeLayout() {
     ? { path: '/employee/karate', label: 'Chamada Karatê', icon: ClipboardList }
     : modality === 'kick'
       ? { path: '/employee/kick', label: 'Chamada Kickbox', icon: ClipboardList }
-      : { path: '/employee/pilates', label: 'Controle Pilates', icon: ClipboardList };
+      : null;
   const navItems = [
-    ...(modality === 'karate' ? [] : [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar }]),
+    { path: '/employee/overview', label: 'Visão Geral', icon: LayoutDashboard },
+    ...(modality === 'pilates' ? [{ path: '/employee/schedule', label: 'Minha Agenda', icon: Calendar }] : []),
     { path: '/employee/students', label: 'Alunos', icon: Users },
-    controlItem,
+    ...(controlItem ? [controlItem] : []),
   ];
   const modalityLabel = modality === 'karate' ? 'Karatê' : modality === 'kick' ? 'Kickbox' : 'Pilates';
-  const modalityPage = controlItem.path;
+  const modalityPage = controlItem?.path ?? '/employee/overview';
+  const theme = modality === 'karate'
+    ? {
+        logo: 'bg-orange-100',
+        active: 'bg-orange-50 text-orange-800',
+        text: 'text-orange-700',
+        header: 'border-t-4 border-t-orange-500',
+        badge: 'bg-orange-100 text-orange-800',
+      }
+    : modality === 'kick'
+      ? {
+          logo: 'bg-red-100',
+          active: 'bg-red-50 text-red-800',
+          text: 'text-red-700',
+          header: 'border-t-4 border-t-red-500',
+          badge: 'bg-red-100 text-red-800',
+        }
+      : {
+          logo: 'bg-teal-100',
+          active: 'bg-teal-50 text-teal-800',
+          text: 'text-teal-700',
+          header: 'border-t-4 border-t-teal-500',
+          badge: 'bg-teal-100 text-teal-800',
+        };
 
   useEffect(() => {
     if (isLoading) return;
@@ -38,14 +63,13 @@ export function EmployeeLayout() {
       navigate('/', { replace: true });
     } else if (account.role === 'admin') {
       navigate('/admin/dashboard', { replace: true });
-    } else if (modality === 'karate' && location.pathname === '/employee/schedule') {
-      navigate(modalityPage, { replace: true });
     } else if (
-      location.pathname !== '/employee/schedule'
+      location.pathname !== '/employee/overview'
+      && location.pathname !== '/employee/schedule'
       && location.pathname !== '/employee/students'
       && location.pathname !== modalityPage
     ) {
-      navigate(modalityPage, { replace: true });
+      navigate('/employee/overview', { replace: true });
     }
   }, [account, isLoading, location.pathname, modality, modalityPage, navigate]);
 
@@ -55,7 +79,7 @@ export function EmployeeLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-50 flex">
+    <div className="min-h-screen bg-surface-50 flex" data-modality={modality}>
       {/* Sidebar Mobile Overlay */}
       {sidebarOpen && (
         <div
@@ -78,7 +102,7 @@ export function EmployeeLayout() {
         <div className="p-4 border-b border-surface-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div
-              className="h-10 w-10 flex-shrink-0 rounded-xl bg-green-100 bg-no-repeat"
+              className={cn('h-10 w-10 flex-shrink-0 rounded-xl bg-no-repeat', theme.logo)}
               role="img"
               aria-label="Logo PowerStudio"
               style={{
@@ -112,7 +136,7 @@ export function EmployeeLayout() {
                 className={cn(
                   'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-green-50 text-green-700'
+                    ? theme.active
                     : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
                 )}
               >
@@ -132,7 +156,7 @@ export function EmployeeLayout() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-surface-900 truncate">{account?.name}</p>
               <p className="text-xs text-surface-500">Professor</p>
-              {modalityLabel && <p className="text-xs font-medium text-green-700">{modalityLabel}</p>}
+              {modalityLabel && <p className={cn('text-xs font-medium', theme.text)}>{modalityLabel}</p>}
               <p className="text-xs text-primary-600">Comissão: {account?.commission_pct}%</p>
             </div>
           </div>
@@ -150,7 +174,7 @@ export function EmployeeLayout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 lg:ml-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-white border-b border-surface-200">
+        <header className={cn('sticky top-0 z-30 bg-white border-b border-surface-200', theme.header)}>
           <div className="flex items-center justify-between h-16 px-4 lg:px-6">
             <button
               className="lg:hidden p-2 rounded-lg hover:bg-surface-100"
@@ -160,10 +184,13 @@ export function EmployeeLayout() {
               <Menu className="h-6 w-6" />
             </button>
 
-            <div className="flex-1 lg:flex-none">
+            <div className="flex flex-1 items-center gap-3 lg:flex-none">
               <h2 className="text-lg font-semibold text-surface-900">
                 {navItems.find((i) => location.pathname.startsWith(i.path))?.label || 'Agenda'}
               </h2>
+              <span className={cn('rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide', theme.badge)}>
+                {modalityLabel}
+              </span>
             </div>
 
             <div className="flex items-center gap-4">

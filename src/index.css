@@ -110,3 +110,62 @@
 [data-modality='karate'] button:focus {
   --tw-ring-color: #f97316;
 }
+
+[data-modality='kick'] button.bg-primary-600 {
+  background-color: #dc2626;
+}
+[data-modality='kick'] button.bg-primary-600:hover {
+  background-color: #b91c1c;
+}
+[data-modality='kick'] button.bg-surface-100 {
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+[data-modality='kick'] button.bg-surface-100:hover {
+  background-color: #fee2e2;
+}
+[data-modality='kick'] button.bg-transparent {
+  color: #b91c1c;
+}
+[data-modality='kick'] button.bg-transparent:hover {
+  background-color: #fef2f2;
+}
+[data-modality='kick'] button:focus {
+  --tw-ring-color: #ef4444;
+}
+
+[data-modality='pilates'] .text-primary-600,
+[data-modality='pilates'] .text-primary-700 { color: #0f766e; }
+[data-modality='pilates'] .bg-primary-50,
+[data-modality='pilates'] .bg-primary-100 { background-color: #ccfbf1; }
+[data-modality='pilates'] .border-primary-100,
+[data-modality='pilates'] .border-primary-500 { border-color: #14b8a6; }
+[data-modality='pilates'] .bg-primary-600 { background-color: #0d9488; }
+[data-modality='pilates'] .bg-primary-600:hover,
+[data-modality='pilates'] .hover\:bg-primary-700:hover { background-color: #0f766e; }
+[data-modality='pilates'] .ring-primary-500,
+[data-modality='pilates'] .focus\:ring-primary-500:focus { --tw-ring-color: #14b8a6; }
+
+[data-modality='karate'] .text-primary-600,
+[data-modality='karate'] .text-primary-700 { color: #c2410c; }
+[data-modality='karate'] .bg-primary-50,
+[data-modality='karate'] .bg-primary-100 { background-color: #ffedd5; }
+[data-modality='karate'] .border-primary-100,
+[data-modality='karate'] .border-primary-500 { border-color: #f97316; }
+[data-modality='karate'] .bg-primary-600 { background-color: #ea580c; }
+[data-modality='karate'] .bg-primary-600:hover,
+[data-modality='karate'] .hover\:bg-primary-700:hover { background-color: #c2410c; }
+[data-modality='karate'] .ring-primary-500,
+[data-modality='karate'] .focus\:ring-primary-500:focus { --tw-ring-color: #f97316; }
+
+[data-modality='kick'] .text-primary-600,
+[data-modality='kick'] .text-primary-700 { color: #b91c1c; }
+[data-modality='kick'] .bg-primary-50,
+[data-modality='kick'] .bg-primary-100 { background-color: #fee2e2; }
+[data-modality='kick'] .border-primary-100,
+[data-modality='kick'] .border-primary-500 { border-color: #ef4444; }
+[data-modality='kick'] .bg-primary-600 { background-color: #dc2626; }
+[data-modality='kick'] .bg-primary-600:hover,
+[data-modality='kick'] .hover\:bg-primary-700:hover { background-color: #b91c1c; }
+[data-modality='kick'] .ring-primary-500,
+[data-modality='kick'] .focus\:ring-primary-500:focus { --tw-ring-color: #ef4444; }
