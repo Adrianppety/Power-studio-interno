@@ -1,10 +1,34 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CardHeader, Badge, Table, SkeletonCard } from '../../shared/components';
+import { Card, CardHeader, Badge, Table, SkeletonCard, Button, ConfirmDialog } from '../../shared/components';
 import { formatBRL, formatDateBR, getModalityLabel, getModalityColor, cn } from '../../shared/utils/formatters';
 import { supabase } from '../../supabase/client';
-import { Users, Calendar, CreditCard, Shield } from 'lucide-react';
+import { Users, Calendar, CreditCard, Shield, Download, Upload, Database } from 'lucide-react';
 import { DashboardTrends } from './DashboardTrends';
+
+const BACKUP_TABLES = [
+  'accounts',
+  'students',
+  'plans',
+  'student_modalities',
+  'evolution_notes',
+  'monthly_charges',
+  'schedule_slots',
+  'schedule_exceptions',
+  'classes',
+  'class_records',
+  'payments',
+  'fisio_repasse_config',
+] as const;
+
+type BackupTable = typeof BACKUP_TABLES[number];
+type DatabaseBackup = {
+  app: 'Power Studio';
+  version: 1;
+  exportedAt: string;
+  tables: Partial<Record<BackupTable, unknown[]>>;
+};
 
 interface DashboardStats {
   totalStudents: number;
@@ -35,6 +59,12 @@ interface DashboardStats {
 export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' | 'kick' }) {
   const modalityLabel = modality ? getModalityLabel(modality) : null;
   const modalityRoute = modality === 'kick' ? 'kickbox' : modality;
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<DatabaseBackup | null>(null);
+  const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboard-stats', modality],
@@ -214,6 +244,117 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
       iconBg: 'bg-amber-500',
     },
   ];
+
+  async function handleExportBackup() {
+    setIsExporting(true);
+    setBackupMessage(null);
+
+    try {
+      const tables: Partial<Record<BackupTable, unknown[]>> = {};
+      for (const tableName of BACKUP_TABLES) {
+        const { data, error } = await supabase.from(tableName).select('*');
+        if (error) throw error;
+        tables[tableName] = (data ?? []) as unknown[];
+      }
+
+      const backup: DatabaseBackup = {
+        app: 'Power Studio',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        tables,
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `power-studio-backup-${date}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setBackupMessage({ type: 'success', text: 'Backup exportado com sucesso.' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível exportar os dados.';
+      setBackupMessage({ type: 'error', text: message });
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  function handleChooseBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setBackupMessage(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as Partial<DatabaseBackup>;
+        if (
+          parsed.app !== 'Power Studio'
+          || parsed.version !== 1
+          || typeof parsed.tables !== 'object'
+          || parsed.tables === null
+          || Array.isArray(parsed.tables)
+        ) {
+          throw new Error('Arquivo de backup inválido.');
+        }
+
+        const tables: DatabaseBackup['tables'] = {};
+        for (const tableName of BACKUP_TABLES) {
+          const rows = parsed.tables[tableName];
+          if (rows !== undefined && !Array.isArray(rows)) {
+            throw new Error(`Dados inválidos na tabela ${tableName}.`);
+          }
+          if (Array.isArray(rows)) tables[tableName] = rows;
+        }
+
+        setPendingBackup({
+          app: 'Power Studio',
+          version: 1,
+          exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : '',
+          tables,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Não foi possível ler o arquivo.';
+        setBackupMessage({ type: 'error', text: message });
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function handleImportBackup() {
+    if (!pendingBackup) return;
+
+    setIsImporting(true);
+    setBackupMessage(null);
+    try {
+      for (const tableName of BACKUP_TABLES) {
+        const rows = pendingBackup.tables[tableName];
+        if (!rows?.length) continue;
+
+        const { error } = await supabase
+          .from(tableName)
+          .upsert(rows, { onConflict: 'id' });
+        if (error) throw error;
+      }
+
+      setPendingBackup(null);
+      await queryClient.invalidateQueries();
+      setBackupMessage({
+        type: 'success',
+        text: 'Dados importados com sucesso. Atualize a página se alguma tela não estiver atualizada.',
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível importar os dados.';
+      setBackupMessage({ type: 'error', text: message });
+      setPendingBackup(null);
+    } finally {
+      setIsImporting(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -404,6 +545,69 @@ export function AdminDashboard({ modality }: { modality?: 'pilates' | 'karate' |
           />
         )}
       </Card>
+
+      {!modality && (
+        <Card>
+          <CardHeader
+            title="Backup do banco de dados"
+            subtitle="Exporte todas as informações ou restaure um backup anterior"
+          />
+          <div className="flex flex-col gap-4 p-4 pt-0 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 text-surface-600">
+              <Database className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <p className="text-sm">
+                O arquivo JSON inclui alunos, contas, planos, agendas, aulas, presenças e pagamentos.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={handleChooseBackup}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isImporting}
+              >
+                <Upload className="h-4 w-4" />
+                Importar
+              </Button>
+              <Button
+                type="button"
+                onClick={handleExportBackup}
+                loading={isExporting}
+                disabled={isImporting}
+              >
+                <Download className="h-4 w-4" />
+                Exportar dados
+              </Button>
+            </div>
+          </div>
+          {backupMessage && (
+            <div className={`mx-4 mb-4 rounded-lg px-4 py-3 text-sm ${backupMessage.type === 'success'
+              ? 'bg-green-50 text-green-700'
+              : 'bg-red-50 text-red-700'
+              }`}>
+              {backupMessage.text}
+            </div>
+          )}
+        </Card>
+      )}
+
+      <ConfirmDialog
+        isOpen={pendingBackup !== null}
+        onClose={() => setPendingBackup(null)}
+        onConfirm={handleImportBackup}
+        title="Importar backup"
+        message="Os dados do arquivo serão adicionados ou atualizados no banco atual. Nenhum registro existente será apagado."
+        confirmText="Importar dados"
+        variant="primary"
+        loading={isImporting}
+      />
     </div>
   );
 }

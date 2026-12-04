@@ -1,6 +1,7 @@
 // Hook e Context para gerenciamento de estado de autenticação
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { getCurrentAccount, signOut as authSignOut, signIn as authSignIn, type AuthAccount } from '../../auth';
+import { isLocalMode, supabase } from '../../supabase/client';
 
 interface AuthContextType {
   account: AuthAccount | null;
@@ -21,6 +22,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const stored = getCurrentAccount();
     setAccount(stored);
     setIsLoading(false);
+
+    if (isLocalMode) return;
+
+    void supabase.auth.getSession().then(async ({ data }: { data: { session: { user: { id: string } } | null } }) => {
+      const userId = data.session?.user.id;
+      if (!userId) {
+        setAccount(null);
+        setIsLoading(false);
+        return;
+      }
+      const { data: accountData, error } = await supabase
+        .from('accounts')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!error && accountData) {
+        const authAccount: AuthAccount = { ...accountData, isCurrentUser: true };
+        setAccount(authAccount);
+        localStorage.setItem('studio_current_account', JSON.stringify(authAccount));
+      } else {
+        setAccount(null);
+      }
+      setIsLoading(false);
+    });
+
+    const { data } = supabase.auth.onAuthStateChange((event: string) => {
+      if (event === 'SIGNED_OUT') {
+        authSignOut();
+        setAccount(null);
+      }
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
   const signIn = async (accountId: string, password: string) => {

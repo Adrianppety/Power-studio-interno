@@ -73,6 +73,8 @@ export type EmployeeModality = 'pilates' | 'karate' | 'kick';
 
 export interface Account {
   id: string;
+  user_id?: string | null;
+  email?: string | null;
   name: string;
   role: AccountRole;
   modality: EmployeeModality | null;

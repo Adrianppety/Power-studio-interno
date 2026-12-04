@@ -22,9 +22,9 @@ export const supabase = (USE_LOCAL
   ? localSupabase
   : createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
       },
     })) as any;
 

@@ -3,7 +3,7 @@
 // Não usar em produção: senha única, sem hash, sem RLS, filtro apenas visual
 
 import { TEST_PASSWORD } from './shared/constants';
-import { supabase } from './supabase/client';
+import { isLocalMode, supabase } from './supabase/client';
 import type { Account } from './supabase/types';
 
 const STORAGE_KEY = 'studio_current_account';
@@ -17,6 +17,32 @@ export interface AuthAccount extends Account {
  * Autentica uma conta com a senha de teste
  */
 export async function signIn(accountId: string, password: string): Promise<AuthAccount | null> {
+  if (!isLocalMode) {
+    const email = accountId.trim();
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (authError || !authData.user) return null;
+
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('*')
+      .eq('user_id', authData.user.id)
+      .maybeSingle();
+    if (error || !data) {
+      await supabase.auth.signOut();
+      return null;
+    }
+
+    const account: AuthAccount = {
+      ...data,
+      isCurrentUser: true,
+    };
+    setCurrentAccount(account);
+    return account;
+  }
+
   if (password !== TEST_PASSWORD) {
     return null;
   }
@@ -166,6 +192,9 @@ export function setCurrentAccount(account: AuthAccount | null): void {
  */
 export function signOut(): void {
   setCurrentAccount(null);
+  if (!isLocalMode) {
+    void supabase.auth.signOut();
+  }
 }
 
 /**

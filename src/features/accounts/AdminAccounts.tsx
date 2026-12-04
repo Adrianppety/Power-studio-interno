@@ -7,6 +7,7 @@ import { useAuth } from '../../shared/hooks/useAuth';
 import { TEST_PASSWORD } from '../../shared/constants';
 import { getModalityLabel } from '../../shared/utils/formatters';
 import type { Account, Class, ClassRecord, EmployeeModality, Modality, MonthlyCharge, Plan, Student, StudentModality } from '../../supabase/types';
+import { isLocalMode } from '../../supabase/client';
 
 type AccountsTab = 'accounts' | 'patients';
 
@@ -22,6 +23,8 @@ interface EmployeePatientSummary {
 interface AccountFormData {
   name: string;
   modality: EmployeeModality | '';
+  email: string;
+  password: string;
 }
 
 interface SubmittedAccountFormData extends Omit<AccountFormData, 'modality'> {
@@ -31,6 +34,7 @@ interface SubmittedAccountFormData extends Omit<AccountFormData, 'modality'> {
 interface AccountRow {
   id: string;
   name: string;
+  email?: string | null;
   role: 'admin' | 'employee';
   modality: EmployeeModality | null;
   commission_pct: number;
@@ -62,7 +66,7 @@ export function AdminAccounts() {
   const [showModal, setShowModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
-  const [formData, setFormData] = useState<AccountFormData>({ name: '', modality: '' });
+  const [formData, setFormData] = useState<AccountFormData>({ name: '', modality: '', email: '', password: '' });
   const [formError, setFormError] = useState('');
 
   // Buscar contas
@@ -190,6 +194,24 @@ export function AdminAccounts() {
   // Mutation: criar conta
   const createMutation = useMutation({
     mutationFn: async (data: SubmittedAccountFormData) => {
+      if (!isLocalMode) {
+        if (!data.email.trim() || data.password.length < 6) {
+          throw new Error('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.');
+        }
+        const { data: result, error } = await supabase.functions.invoke('admin-create-account', {
+          body: {
+            name: data.name.trim(),
+            email: data.email.trim(),
+            password: data.password,
+            modality: data.modality,
+            commission_pct: COMMISSION_PCT,
+          },
+        });
+        if (error) throw error;
+        if (!result?.account) throw new Error(result?.error ?? 'Não foi possível criar a conta.');
+        return result.account;
+      }
+
       const { data: result, error } = await supabase
         .from('accounts')
         .insert({
@@ -240,6 +262,14 @@ export function AdminAccounts() {
   // Mutation: deletar conta
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      if (!isLocalMode) {
+        const { data, error } = await supabase.functions.invoke('admin-delete-account', {
+          body: { account_id: id },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        return;
+      }
       const { error } = await supabase.from('accounts').delete().eq('id', id);
       if (error) throw error;
     },
@@ -257,14 +287,14 @@ export function AdminAccounts() {
 
   const openCreateModal = () => {
     setEditingAccount(null);
-    setFormData({ name: '', modality: '' });
+    setFormData({ name: '', modality: '', email: '', password: '' });
     setFormError('');
     setShowModal(true);
   };
 
   const openEditModal = (acc: AccountRow) => {
     setEditingAccount(acc);
-    setFormData({ name: acc.name, modality: acc.modality ?? '' });
+    setFormData({ name: acc.name, modality: acc.modality ?? '', email: acc.email ?? '', password: '' });
     setFormError('');
     setShowModal(true);
   };
@@ -272,7 +302,7 @@ export function AdminAccounts() {
   const closeModal = () => {
     setShowModal(false);
     setEditingAccount(null);
-    setFormData({ name: '', modality: '' });
+    setFormData({ name: '', modality: '', email: '', password: '' });
     setFormError('');
   };
 
@@ -287,6 +317,16 @@ export function AdminAccounts() {
     if (!formData.modality) {
       setFormError('Selecione se o professor trabalha com Pilates, Karatê ou Kickbox.');
       return;
+    }
+    if (!editingAccount && !isLocalMode) {
+      if (!formData.email.trim()) {
+        setFormError('E-mail é obrigatório.');
+        return;
+      }
+      if (formData.password.length < 6) {
+        setFormError('A senha deve ter pelo menos 6 caracteres.');
+        return;
+      }
     }
 
     const submittedData: SubmittedAccountFormData = {
@@ -348,13 +388,15 @@ export function AdminAccounts() {
 
       {activeTab === 'accounts' ? (
       <div id="account-list-panel" role="tabpanel">
-      {/* Aviso de versão de teste */}
-      <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
-        <Shield className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
-        <div className="text-sm text-amber-800">
-          <p className="font-medium">⚠️ Versão de Teste</p>
-          <p className="mt-1">Todas as contas usam a mesma senha: <code className="bg-amber-100 px-1 rounded">{TEST_PASSWORD}</code></p>
-          <p className="mt-1">Na produção, cada usuário terá login próprio com Supabase Auth + RLS.</p>
+      <div className="p-4 bg-surface-50 border border-surface-200 rounded-xl flex items-start gap-3">
+        <Shield className="h-5 w-5 text-primary-600 mt-0.5 flex-shrink-0" />
+        <div className="text-sm text-surface-600">
+          <p className="font-medium text-surface-800">{isLocalMode ? 'Modo offline' : 'Acessos protegidos pelo Supabase'}</p>
+          <p className="mt-1">
+            {isLocalMode
+              ? `Todas as contas usam a senha de teste ${TEST_PASSWORD}.`
+              : 'Cada funcionária entra com seu próprio e-mail e senha.'}
+          </p>
         </div>
       </div>
 
@@ -446,6 +488,27 @@ export function AdminAccounts() {
             placeholder="Ex: Maria Silva"
             autoFocus
           />
+          {!isLocalMode && !editingAccount && (
+            <>
+              <Input
+                label="E-mail de acesso"
+                type="email"
+                value={formData.email}
+                onChange={(event) => setFormData({ ...formData, email: event.target.value })}
+                placeholder="maria@studio.com"
+                required
+              />
+              <Input
+                label="Senha de acesso"
+                type="password"
+                value={formData.password}
+                onChange={(event) => setFormData({ ...formData, password: event.target.value })}
+                placeholder="Mínimo 6 caracteres"
+                minLength={6}
+                required
+              />
+            </>
+          )}
           <div>
             <label htmlFor="account-modality" className="mb-1 block text-sm font-medium text-surface-700">
               Modalidade do professor
@@ -466,9 +529,11 @@ export function AdminAccounts() {
           <p className="rounded-lg bg-surface-50 p-3 text-sm text-surface-600">
             Comissão fixa: {COMMISSION_PCT}% do valor mensal da aluna atendida.
           </p>
-          <p className="text-xs text-surface-500">
-            Senha padrão para todas as contas: <code className="bg-surface-100 px-1 rounded">{TEST_PASSWORD}</code>
-          </p>
+          {isLocalMode && (
+            <p className="text-xs text-surface-500">
+              Senha padrão no modo offline: <code className="bg-surface-100 px-1 rounded">{TEST_PASSWORD}</code>
+            </p>
+          )}
           <div className="flex justify-end gap-3 pt-4">
             <Button variant="secondary" type="button" onClick={closeModal} disabled={createMutation.isPending || updateMutation.isPending}>
               Cancelar
