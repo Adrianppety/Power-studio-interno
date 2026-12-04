@@ -54,8 +54,8 @@ WITH CHECK (is_admin());
 
 DROP POLICY IF EXISTS accounts_update ON accounts;
 CREATE POLICY accounts_update ON accounts FOR UPDATE TO authenticated
-USING (is_admin() OR user_id = auth.uid())
-WITH CHECK (is_admin() OR user_id = auth.uid());
+USING (is_admin())
+WITH CHECK (is_admin());
 
 DROP POLICY IF EXISTS accounts_delete ON accounts;
 CREATE POLICY accounts_delete ON accounts FOR DELETE TO authenticated
@@ -174,11 +174,15 @@ WITH CHECK (
 );
 
 DROP POLICY IF EXISTS monthly_charges_access ON monthly_charges;
-CREATE POLICY monthly_charges_access ON monthly_charges FOR ALL TO authenticated
+CREATE POLICY monthly_charges_access ON monthly_charges FOR SELECT TO authenticated
 USING (
   is_admin()
   OR modality::text = current_employee_modality()
-)
+);
+
+DROP POLICY IF EXISTS monthly_charges_admin_write ON monthly_charges;
+CREATE POLICY monthly_charges_admin_write ON monthly_charges FOR ALL TO authenticated
+USING (is_admin())
 WITH CHECK (is_admin());
 
 DROP POLICY IF EXISTS evolution_notes_access ON evolution_notes;
