@@ -13,7 +13,7 @@ export function LoginPage() {
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role: string }>>([]);
   const [error, setError] = useState('');
   const [loadingAccountId, setLoadingAccountId] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
+  const [loginName, setLoginName] = useState('');
   const [password, setPassword] = useState('');
 
   useEffect(() => {
@@ -70,9 +70,9 @@ export function LoginPage() {
     setError('');
     setLoadingAccountId('supabase');
     try {
-      const loggedAccount = await signIn(email, password);
+      const loggedAccount = await signIn(loginName, password);
       if (!loggedAccount) {
-        setError('E-mail ou senha inválidos.');
+        setError('Nome ou senha inválidos.');
       } else if (loggedAccount.role === 'admin') {
         navigate('/admin/dashboard');
       } else {
@@ -146,11 +146,10 @@ export function LoginPage() {
           ) : (
             <form onSubmit={handleSupabaseLogin} className="space-y-4">
               <Input
-                label="E-mail"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
+                label="Nome"
+                value={loginName}
+                onChange={(event) => setLoginName(event.target.value)}
+                autoComplete="username"
                 required
                 autoFocus
               />

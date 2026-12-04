@@ -8,6 +8,16 @@ import type { Account } from './supabase/types';
 
 const STORAGE_KEY = 'studio_current_account';
 
+function getLoginSlug(loginName: string): string {
+  return loginName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');
+}
+
 export interface AuthAccount extends Account {
   // Campos extras para UI
   isCurrentUser?: boolean;
@@ -18,7 +28,9 @@ export interface AuthAccount extends Account {
  */
 export async function signIn(accountId: string, password: string): Promise<AuthAccount | null> {
   if (!isLocalMode) {
-    const email = accountId.trim();
+    const loginSlug = getLoginSlug(accountId);
+    if (!loginSlug || loginSlug.length > 60) return null;
+    const email = `${loginSlug}@login.powerstudio.app`;
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,

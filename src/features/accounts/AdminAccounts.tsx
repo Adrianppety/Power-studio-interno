@@ -22,8 +22,8 @@ interface EmployeePatientSummary {
 
 interface AccountFormData {
   name: string;
+  login_name: string;
   modality: EmployeeModality | '';
-  email: string;
   password: string;
 }
 
@@ -34,6 +34,7 @@ interface SubmittedAccountFormData extends Omit<AccountFormData, 'modality'> {
 interface AccountRow {
   id: string;
   name: string;
+  login_name?: string | null;
   email?: string | null;
   role: 'admin' | 'employee';
   modality: EmployeeModality | null;
@@ -66,7 +67,7 @@ export function AdminAccounts() {
   const [showModal, setShowModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
-  const [formData, setFormData] = useState<AccountFormData>({ name: '', modality: '', email: '', password: '' });
+  const [formData, setFormData] = useState<AccountFormData>({ name: '', login_name: '', modality: '', password: '' });
   const [formError, setFormError] = useState('');
 
   // Buscar contas
@@ -195,13 +196,13 @@ export function AdminAccounts() {
   const createMutation = useMutation({
     mutationFn: async (data: SubmittedAccountFormData) => {
       if (!isLocalMode) {
-        if (!data.email.trim() || data.password.length < 6) {
-          throw new Error('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.');
+        if (!data.login_name.trim() || data.password.length < 6) {
+          throw new Error('Informe um nome de acesso e uma senha com pelo menos 6 caracteres.');
         }
         const { data: result, error } = await supabase.functions.invoke('admin-create-account', {
           body: {
             name: data.name.trim(),
-            email: data.email.trim(),
+            login_name: data.login_name.trim(),
             password: data.password,
             modality: data.modality,
             commission_pct: COMMISSION_PCT,
@@ -238,7 +239,7 @@ export function AdminAccounts() {
 
   // Mutation: atualizar conta
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<SubmittedAccountFormData> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Pick<SubmittedAccountFormData, 'name' | 'modality'>> }) => {
       const { data: result, error } = await supabase
         .from('accounts')
         .update({ ...data, updated_at: new Date().toISOString() })
@@ -287,14 +288,14 @@ export function AdminAccounts() {
 
   const openCreateModal = () => {
     setEditingAccount(null);
-    setFormData({ name: '', modality: '', email: '', password: '' });
+    setFormData({ name: '', login_name: '', modality: '', password: '' });
     setFormError('');
     setShowModal(true);
   };
 
   const openEditModal = (acc: AccountRow) => {
     setEditingAccount(acc);
-    setFormData({ name: acc.name, modality: acc.modality ?? '', email: acc.email ?? '', password: '' });
+    setFormData({ name: acc.name, login_name: acc.login_name ?? acc.name, modality: acc.modality ?? '', password: '' });
     setFormError('');
     setShowModal(true);
   };
@@ -302,7 +303,7 @@ export function AdminAccounts() {
   const closeModal = () => {
     setShowModal(false);
     setEditingAccount(null);
-    setFormData({ name: '', modality: '', email: '', password: '' });
+    setFormData({ name: '', login_name: '', modality: '', password: '' });
     setFormError('');
   };
 
@@ -319,8 +320,8 @@ export function AdminAccounts() {
       return;
     }
     if (!editingAccount && !isLocalMode) {
-      if (!formData.email.trim()) {
-        setFormError('E-mail é obrigatório.');
+      if (!formData.login_name.trim()) {
+        setFormError('Nome de acesso é obrigatório.');
         return;
       }
       if (formData.password.length < 6) {
@@ -335,7 +336,10 @@ export function AdminAccounts() {
     };
 
     if (editingAccount) {
-      updateMutation.mutate({ id: editingAccount.id, data: submittedData });
+      updateMutation.mutate({
+        id: editingAccount.id,
+        data: { name: submittedData.name, modality: submittedData.modality },
+      });
     } else {
       createMutation.mutate(submittedData);
     }
@@ -491,11 +495,11 @@ export function AdminAccounts() {
           {!isLocalMode && !editingAccount && (
             <>
               <Input
-                label="E-mail de acesso"
-                type="email"
-                value={formData.email}
-                onChange={(event) => setFormData({ ...formData, email: event.target.value })}
-                placeholder="maria@studio.com"
+                label="Nome para entrar"
+                value={formData.login_name}
+                onChange={(event) => setFormData({ ...formData, login_name: event.target.value })}
+                placeholder="Ex: Maria Silva"
+                maxLength={60}
                 required
               />
               <Input
@@ -508,6 +512,11 @@ export function AdminAccounts() {
                 required
               />
             </>
+          )}
+          {!isLocalMode && editingAccount && (
+            <p className="text-sm text-surface-600">
+              Nome de acesso: <span className="font-medium">{editingAccount.login_name ?? editingAccount.name}</span>
+            </p>
           )}
           <div>
             <label htmlFor="account-modality" className="mb-1 block text-sm font-medium text-surface-700">

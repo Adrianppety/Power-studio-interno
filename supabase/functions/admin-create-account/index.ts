@@ -5,6 +5,16 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+function getLoginSlug(loginName: string): string {
+  return loginName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -36,18 +46,31 @@ Deno.serve(async (request) => {
 
     const body = await request.json();
     const name = String(body.name ?? '').trim();
-    const email = String(body.email ?? '').trim().toLowerCase();
+    const loginName = getLoginSlug(String(body.login_name ?? ''));
+    const email = `${loginName}@login.powerstudio.app`;
     const password = String(body.password ?? '');
     const modality = String(body.modality ?? '');
-    if (!name || !email || password.length < 6 || !['pilates', 'karate', 'kick'].includes(modality)) {
+    if (!name || !loginName || loginName.length > 60 || password.length < 6 || !['pilates', 'karate', 'kick'].includes(modality)) {
       return new Response(JSON.stringify({ error: 'Dados de conta inválidos.' }), { status: 400, headers: corsHeaders });
+    }
+
+    const { data: existingLogin, error: existingLoginError } = await admin
+      .from('accounts')
+      .select('id')
+      .eq('login_name', loginName)
+      .maybeSingle();
+    if (existingLoginError) {
+      return new Response(JSON.stringify({ error: existingLoginError.message }), { status: 400, headers: corsHeaders });
+    }
+    if (existingLogin) {
+      return new Response(JSON.stringify({ error: 'Este nome de acesso já está em uso.' }), { status: 409, headers: corsHeaders });
     }
 
     const { data: createdUser, error: createUserError } = await admin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
-      user_metadata: { name, modality, role: 'employee' },
+      user_metadata: { name, login_name: loginName, modality, role: 'employee' },
     });
     if (createUserError || !createdUser.user) {
       return new Response(JSON.stringify({ error: createUserError?.message ?? 'Não foi possível criar o usuário.' }), { status: 400, headers: corsHeaders });
@@ -57,6 +80,7 @@ Deno.serve(async (request) => {
       .from('accounts')
       .insert({
         name,
+        login_name: loginName,
         email,
         user_id: createdUser.user.id,
         role: 'employee',
