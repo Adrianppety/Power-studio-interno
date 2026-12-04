@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../supabase/client';
-import { Card, Button, Input, Modal, Badge, Table, SkeletonCard, ConfirmDialog } from '../../shared/components';
+import { Card, CardHeader, Button, Input, Modal, Badge, Table, SkeletonCard, ConfirmDialog } from '../../shared/components';
 import { Plus, Edit, Trash2, Shield, User } from 'lucide-react';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { TEST_PASSWORD } from '../../shared/constants';
 import { getModalityLabel } from '../../shared/utils/formatters';
+import { setCurrentAccount } from '../../auth';
 import type { Account, Class, ClassRecord, EmployeeModality, Modality, MonthlyCharge, Plan, Student, StudentModality } from '../../supabase/types';
 import { isLocalMode } from '../../supabase/client';
 
@@ -60,7 +61,7 @@ function getMonthPeriod(month: string): { start: string; end: string } {
 }
 
 export function AdminAccounts() {
-  const { account: currentAccount } = useAuth();
+  const { account: currentAccount, refreshAccount } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<AccountsTab>('accounts');
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
@@ -69,6 +70,12 @@ export function AdminAccounts() {
   const [deletingAccount, setDeletingAccount] = useState<string | null>(null);
   const [formData, setFormData] = useState<AccountFormData>({ name: '', login_name: '', modality: '', password: '' });
   const [formError, setFormError] = useState('');
+  const [ownCredentials, setOwnCredentials] = useState({
+    name: currentAccount?.name ?? '',
+    loginName: currentAccount?.login_name ?? '',
+    password: '',
+  });
+  const [ownCredentialsMessage, setOwnCredentialsMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Buscar contas
   const { data: accounts, isLoading } = useQuery<AccountRow[]>({
@@ -286,6 +293,51 @@ export function AdminAccounts() {
     },
   });
 
+  const updateOwnCredentialsMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentAccount || currentAccount.role !== 'admin') {
+        throw new Error('Somente a administradora pode alterar as próprias credenciais.');
+      }
+      if (!ownCredentials.name.trim() || !ownCredentials.loginName.trim()) {
+        throw new Error('Informe seu nome e nome de acesso.');
+      }
+      if (ownCredentials.password && ownCredentials.password.length < 6) {
+        throw new Error('A nova senha deve ter pelo menos 6 caracteres.');
+      }
+
+      const { data, error } = await supabase.functions.invoke('admin-update-own-account', {
+        body: {
+          name: ownCredentials.name.trim(),
+          login_name: ownCredentials.loginName.trim(),
+          password: ownCredentials.password || undefined,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.account) throw new Error('O Supabase não retornou a conta atualizada.');
+      return data.account as Account;
+    },
+    onSuccess: async (updatedAccount) => {
+      if (currentAccount?.id === updatedAccount.id) {
+        setCurrentAccount({ ...currentAccount, ...updatedAccount, isCurrentUser: true });
+        await refreshAccount();
+      }
+      setOwnCredentials({
+        name: updatedAccount.name,
+        loginName: updatedAccount.login_name ?? '',
+        password: '',
+      });
+      setOwnCredentialsMessage({
+        type: 'success',
+        text: 'Credenciais atualizadas. Use o novo nome de acesso na próxima entrada.',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+    onError: (error: Error) => {
+      setOwnCredentialsMessage({ type: 'error', text: error.message });
+    },
+  });
+
   const openCreateModal = () => {
     setEditingAccount(null);
     setFormData({ name: '', login_name: '', modality: '', password: '' });
@@ -367,6 +419,55 @@ export function AdminAccounts() {
         </Button>
       </div>
 
+      {!isLocalMode && currentAccount?.role === 'admin' && (
+        <Card>
+          <CardHeader
+            title="Minha conta"
+            subtitle="Altere seu nome de acesso ou senha"
+          />
+          <form
+            className="space-y-4 p-4 pt-0"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setOwnCredentialsMessage(null);
+              updateOwnCredentialsMutation.mutate();
+            }}
+          >
+            <Input
+              label="Nome exibido"
+              value={ownCredentials.name}
+              onChange={(event) => setOwnCredentials({ ...ownCredentials, name: event.target.value })}
+              required
+            />
+            <Input
+              label="Nome de acesso"
+              value={ownCredentials.loginName}
+              onChange={(event) => setOwnCredentials({ ...ownCredentials, loginName: event.target.value })}
+              autoComplete="username"
+              maxLength={60}
+              required
+            />
+            <Input
+              label="Nova senha (opcional)"
+              type="password"
+              value={ownCredentials.password}
+              onChange={(event) => setOwnCredentials({ ...ownCredentials, password: event.target.value })}
+              autoComplete="new-password"
+              minLength={6}
+              placeholder="Deixe vazio para manter a senha atual"
+            />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className={`text-sm ${ownCredentialsMessage?.type === 'error' ? 'text-red-700' : 'text-green-700'}`}>
+                {ownCredentialsMessage?.text}
+              </p>
+              <Button type="submit" loading={updateOwnCredentialsMutation.isPending}>
+                Salvar alterações
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       <div className="flex gap-2 border-b border-surface-200" role="tablist" aria-label="Contas e pacientes">
         <Button
           type="button"
@@ -399,7 +500,7 @@ export function AdminAccounts() {
           <p className="mt-1">
             {isLocalMode
               ? `Todas as contas usam a senha de teste ${TEST_PASSWORD}.`
-              : 'Cada funcionária entra com seu próprio e-mail e senha.'}
+              : 'Cada funcionária entra com seu nome de acesso e senha.'}
           </p>
         </div>
       </div>
